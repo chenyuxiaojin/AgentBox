@@ -18,11 +18,14 @@ const dir = ssh('mktemp -d /tmp/ab-png-XXXXXX');
 assert.match(dir, /^\/tmp\/ab-png-[a-z0-9]+$/i);
 const id = 'AB' + randomUUID().replaceAll('-', '').slice(0, 12);
 const html =
-  '<body contenteditable><title>' +
+  '<!doctype html><html><head><title>' +
   id +
-  '</title><script>window.onpaste=e=>{document.title="' +
+  '</title></head><body><div contenteditable="true" id="target" style="height:80vh"></div><script>' +
+  'const target=document.getElementById("target");target.focus();' +
+  'window.addEventListener("paste",e=>{e.preventDefault();document.title="' +
   id +
-  '-"+e.clipboardData.files[0]?.type}; document.body.focus()</script></body>';
+  '-"+(e.clipboardData.files[0]?.type||e.clipboardData.types.join("-")||"empty")});' +
+  '</script></body></html>';
 (async () => {
   const browser = await chromium.launch({ headless: true });
   let handle = '';
@@ -75,6 +78,7 @@ const html =
       'timeout 5 xclip -selection clipboard -t image/png -o | sha256sum |cut -d" " -f1',
     );
     assert.equal(received, hash);
+    await page.waitForTimeout(800);
     assert.equal(
       ssh('timeout 6 xdotool search --sync --onlyvisible --name "^' + id + '-image/png" | head -1'),
       handle,

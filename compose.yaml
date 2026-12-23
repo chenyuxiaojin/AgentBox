@@ -1,0 +1,51 @@
+name: agentbox-v1
+services:
+  studio:
+    image: "${AB_IMAGE:-agentbox-local:dev}"
+    container_name: agentbox-v1-studio
+    pull_policy: never
+    hostname: agentbox
+    labels:
+      app.agentbox.owner: "local-v1"
+    network_mode: none
+    init: true
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./security/browser.json
+    cpus: "${AB_CPU:-2}"
+    mem_limit: "${AB_RAM:-3072}m"
+    shm_size: 768mb
+    pids_limit: 1024
+    restart: "no"
+    stop_grace_period: 20s
+    environment:
+      TZ: "${AB_TZ:-UTC}"
+      AB_SCALE: "${AB_SCALE:-2}"
+    volumes:
+      - home:/home/maker
+      - identity:/var/lib/agentbox
+      - type: bind
+        source: "${AB_PUB:?missing public key}"
+        target: /run/agentbox.pub
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${AB_WORK:?missing work directory}"
+        target: /work
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${AB_INBOX:?missing read-only directory}"
+        target: /inbox
+        read_only: true
+        bind: {create_host_path: false}
+    healthcheck:
+      test: ["CMD-SHELL", "ss -ltnH 'sport = :2222' | grep -q '127.0.0.1:2222 ' && ss -ltnH 'sport = :5901' | grep -q '127.0.0.1:5901 ' && pgrep -u maker -x xfwm4 >/dev/null"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 12s
+volumes:
+  home:
+    name: agentbox_home_v1
+  identity:
+    name: agentbox_identity_v1

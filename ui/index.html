@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AgentBox · 本机工作舱</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/workspace.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="head">
+        <a class="brand" href="#overview"><img src="/mark.svg" alt="" />AgentBox</a>
+        <nav aria-label="主导航">
+          <a href="#overview">概览</a><a href="#desk">桌面</a><a href="#share">共享文件</a
+          ><a href="#link">连接与自检</a><a href="#settings">设置</a>
+        </nav>
+        <div class="pill" id="running"><i></i><span>连接中</span></div>
+      </div>
+    </header>
+    <main id="lock" hidden>
+      <img src="/mark.svg" alt="" width="56" />
+      <h1>请从 Mac 重新打开</h1>
+      <p>双击桌面上的 AgentBox 进入本机控制台。每次打开时会自动验证身份。</p>
+    </main>
+    <main id="main" hidden>
+      <section id="overview" hidden>
+        <div class="top">
+          <h1>工作舱概览</h1>
+          <button data-act="check" class="plain"><span data-icon="pulse"></span>环境自检</button>
+        </div>
+        <div class="row">
+          <div class="hero">
+            <img src="/cube.svg" alt="" class="cube" />
+            <div>
+              <small><span data-icon="box"></span> LOCAL &nbsp; / &nbsp; DOCKER</small>
+              <h2>我的工作舱</h2>
+              <p id="specs">Debian · ARM64</p>
+              <button class="mint" id="enter" data-act="enter">
+                打开桌面 <span data-icon="arrow"></span>
+              </button>
+            </div>
+          </div>
+          <div class="card stats">
+            <div class="line">
+              <h3>资源使用</h3>
+              <span id="live" class="quiet"></span>
+            </div>
+            <div>
+              <div class="line"><b>内存</b><strong id="ram">—</strong></div>
+              <div class="bar"><i id="ramBar"></i></div>
+            </div>
+            <div>
+              <div class="line"><b>CPU</b><strong id="cpu">—</strong></div>
+              <div class="bar"><i id="cpuBar"></i></div>
+            </div>
+            <div class="line foot">
+              <span class="quiet">代理出口</span><a href="#link" id="heroNet">等待验证</a>
+            </div>
+          </div>
+        </div>
+        <div class="card shortcut">
+          <div class="line">
+            <h3>常用应用</h3>
+            <span class="quiet">在 Docker 桌面中打开</span>
+          </div>
+          <div id="apps"></div>
+        </div>
+        <div class="split quick">
+          <a href="#share" class="card"
+            ><span class="symbol" data-icon="folder"></span>
+            <div><b>共享文件夹</b><small>项目可读写 · 素材只读</small></div>
+            <span data-icon="chev"></span
+          ></a>
+          <a href="#settings" class="card"
+            ><span class="symbol" data-icon="mac"></span>
+            <div><b>Mac 本机任务</b><small id="toolCount">正在检测工具</small></div>
+            <span data-icon="chev"></span
+          ></a>
+        </div>
+      </section>
+      <section id="desk" hidden>
+        <div id="deskbar">
+          <button
+            id="homeButton"
+            data-act="menu"
+            aria-label="控制中心"
+            aria-expanded="false"
+            title="控制中心"
+          >
+            <img src="/mark.svg" alt="" /><b>AgentBox</b><span data-icon="down"></span>
+          </button>
+          <div id="tasks" aria-label="已打开的窗口"></div>
+          <div class="actions">
+            <button id="deskNet" data-act="menu" title="查看网络与资源">
+              <i></i><span id="netShort">本地</span>
+            </button>
+            <button data-act="workspace" title="在访达打开项目目录" aria-label="在访达打开项目目录">
+              <span data-icon="folder"></span>
+            </button>
+            <button data-act="paste" title="传送剪贴板文字" aria-label="剪贴板">
+              <span data-icon="paste"></span>
+            </button>
+            <button data-act="hide" title="显示桌面" aria-label="显示桌面">
+              <span data-icon="desktop"></span>
+            </button>
+            <button data-act="full" title="切换全屏" aria-label="全屏">
+              <span data-icon="full"></span>
+            </button>
+            <span id="now"></span>
+          </div>
+        </div>
+        <div id="viewport">
+          <div id="canvas"></div>
+          <textarea
+            id="keyboard"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-label="工作舱键盘"
+            tabindex="-1"
+          ></textarea>
+          <div id="deskNotice">
+            <img src="/mark.svg" alt="" />
+            <p id="displayStatus">连接桌面中</p>
+            <button class="mint" data-act="start">启动工作舱</button>
+          </div>
+          <div id="dockZone" hidden><div id="miniApps"></div></div>
+          <div id="hud" hidden aria-label="控制中心菜单">
+            <div class="hudState">
+              <div class="line"><b id="hudStatus">工作舱</b><span id="hudNet"></span></div>
+              <div class="line"><span id="hudMemory"></span><span id="hudCpu"></span></div>
+            </div>
+            <a href="#overview"><span data-icon="box"></span>工作舱概览</a>
+            <a href="#share"><span data-icon="folder"></span>共享文件</a>
+            <a href="#link"><span data-icon="pulse"></span>连接与自检</a>
+            <a href="#settings"><span data-icon="settings"></span>设置与本机任务</a>
+            <hr />
+            <button data-act="shell"><span data-icon="terminal"></span>在 Mac 打开 SSH 终端</button>
+            <button data-act="refresh"><span data-icon="refresh"></span>重新连接画面</button>
+            <button data-act="keys"><span data-icon="keys"></span>输入与快捷键</button>
+          </div>
+        </div>
+      </section>
+      <section id="share" hidden>
+        <div class="top">
+          <h1>共享文件</h1>
+          <a class="link" href="#settings">调整目录 <span data-icon="arrow"></span></a>
+        </div>
+        <div class="split" id="shares"></div>
+        <div class="card feature" id="importZone">
+          <div class="line">
+            <h3>拖入文件</h3>
+            <button class="plain" id="chooseFiles">选择文件</button>
+          </div>
+          <p>
+            也可以把文件直接拖到工作舱桌面。系统会在项目目录保存一份副本。同名文件会保留，文件夹或超过 4
+            GB 的素材请通过访达移动。
+          </p>
+          <input type="file" multiple id="fileInput" hidden />
+        </div>
+        <div class="card feature">
+          <h3>让 Mac 处理视频</h3>
+          <p>在 Mac 上用 FFmpeg 生成一段 2 秒的测试视频，生成后可在两端的项目文件夹中查看。</p>
+          <button data-act="demo" class="dark">生成测试视频</button>
+          <p id="demoLog" hidden></p>
+        </div>
+        <aside>
+          双向同步会立即生效。在工作舱内修改或删除项目文件，Mac
+          上的文件也会随之变化。需要保留原件的文件适合放进素材文件夹。
+        </aside>
+      </section>
+      <section id="link" hidden>
+        <div class="top">
+          <h1>连接与自检</h1>
+          <button data-act="check" class="dark"><span data-icon="pulse"></span>环境自检</button>
+        </div>
+        <div class="split">
+          <div class="card feature">
+            <div class="line">
+              <h3>代理线路</h3>
+              <span id="netState" class="badge">待验证</span>
+            </div>
+            <p>使用 Mac 上已运行的 HTTP 或混合代理。端口不可用时，工作舱的外网请求会失败。</p>
+            <form id="proxyForm">
+              <label>本机端口<input type="number" name="port" min="1024" max="65535" required /></label
+              ><button class="dark">验证并应用</button>
+            </form>
+            <div class="line">
+              <small id="netTest">等待检测</small
+              ><button class="inline" data-act="probe">重新检测</button>
+            </div>
+          </div>
+          <div class="card feature">
+            <div class="line">
+              <h3>SSH 通道</h3>
+              <span id="sshState" class="badge">待连接</span>
+            </div>
+            <p>通过 Docker 连接临时终端。密钥单独保存在 Mac 上，通道只允许指定端口转发。</p>
+            <pre id="sshCmd"></pre>
+            <div class="line">
+              <button class="inline" data-act="shell">在终端打开</button
+              ><button class="inline" data-act="copySSH">复制命令</button
+              ><button class="inline" data-act="reconnect">重连 SSH</button>
+            </div>
+          </div>
+        </div>
+        <div class="card feature" id="diagnostics">
+          <div class="line">
+            <h3>定位超时</h3>
+            <button class="plain" data-act="diagnose"><span data-icon="pulse"></span>对比线路</button>
+          </div>
+          <p id="compareHint" aria-live="polite">
+            从 Mac 指定代理和工作舱访问同一批网站，检查两边的响应。只发送匿名请求，不读取登录资料。
+          </p>
+          <div id="comparison" hidden></div>
+        </div>
+        <div class="card feature">
+          <div class="line">
+            <h3>自检结果</h3>
+            <small id="checkSummary">尚未运行</small>
+          </div>
+          <div id="checks"><p>自检会检查桌面、共享目录权限、代理连通性、SSH 和应用安装情况。</p></div>
+        </div>
+        <aside>
+          出口节点显示的是测试网站响应的机房代码。它不能确认代理服务商、账户所在地区或登录状态。
+        </aside>
+      </section>
+      <section id="settings" hidden>
+        <div class="top">
+          <h1>工作舱设置</h1>
+          <small id="version"></small>
+        </div>
+        <div class="split">
+          <div class="card feature">
+            <h3>性能与目录</h3>
+            <form id="settingsForm">
+              <div class="split">
+                <label
+                  >CPU 上限<select name="cpu">
+                    <option value="2">2 核</option>
+                    <option value="3">3 核</option>
+                    <option value="4">4 核</option>
+                    <option value="5">5 核</option>
+                    <option value="6">6 核</option>
+                    <option value="7">7 核</option>
+                    <option value="8">8 核</option>
+                  </select></label
+                >
+                <label
+                  >内存上限<select name="ram">
+                    <option value="2048">2 GB</option>
+                    <option value="2560">2.5 GB</option>
+                    <option value="3072">3 GB</option>
+                    <option value="4096">4 GB</option>
+                    <option value="6144">6 GB</option>
+                    <option value="8192">8 GB</option>
+                  </select></label
+                >
+              </div>
+              <label
+                >桌面清晰度<select name="scale">
+                  <option value="2">Retina · 2 倍</option>
+                  <option value="1">标准 · 1 倍</option>
+                </select></label
+              >
+              <label>项目目录 · 读写<input name="work" required /></label
+              ><label>素材目录 · 只读<input name="inbox" required /></label>
+              <small>填写已存在的文件夹路径，可用 ~/ 表示个人目录。更改目录不会迁移文件。</small
+              ><button class="dark">应用并重启</button>
+            </form>
+          </div>
+          <div class="stack">
+            <div class="card feature">
+              <div class="line">
+                <h3>接收 Mac 任务</h3>
+                <label class="switch"
+                  ><input type="checkbox" id="jobs" aria-label="接收 Mac 任务" /><i></i
+                ></label>
+              </div>
+              <p>每次执行前都需你在这里批准。在工作舱的项目目录中运行以下命令即可发起请求。</p>
+              <pre>ab-mac run ffmpeg -version</pre>
+              <div id="tools"></div>
+            </div>
+            <div class="card feature">
+              <h3>运行管理</h3>
+              <p id="sysInfo"></p>
+              <div class="buttons">
+                <button data-act="stop" id="stopBtn" class="warn">停止工作舱</button
+                ><button data-act="exit" class="plain">退出控制台</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div id="dropGuide" hidden>
+      <div>
+        <span data-icon="folder"></span>
+        <h2 id="dropTitle"></h2>
+        <p id="dropText"></p>
+        <progress id="dropProgress" max="1" hidden></progress
+        ><button class="plain" id="abortTransfer" hidden>取消传输</button>
+      </div>
+    </div>
+    <dialog id="prompt">
+      <h2 id="promptTitle"></h2>
+      <p id="promptMsg"></p>
+      <pre hidden id="promptDetail"></pre>
+      <div class="buttons">
+        <button id="no" class="plain">取消</button><button id="yes" class="dark">确认</button>
+      </div>
+    </dialog>
+    <dialog id="keys">
+      <h2>在工作舱里输入</h2>
+      <p>
+        在桌面中点击文本框后，可直接用 Mac
+        输入法打字。中文候选词确认后会通过舱内剪贴板送入当前窗口。需要使用舱内拼音时，先将 Mac
+        切换到英文，再按 Ctrl + 空格。
+      </p>
+      <pre>
+⌘ V       粘贴文字或 PNG 截图
+⌘ C       复制所选文字到 Mac
+⌘ A       全选
+⌘ F       查找
+⌥ Tab     切换舱内窗口</pre>
+      <p>部分组合键会由浏览器或 macOS 优先响应。端口、共享目录和任务授权都在左上角的控制中心里。</p>
+      <div class="buttons"><button data-act="dismissKeys" class="dark">知道了</button></div>
+    </dialog>
+    <dialog id="clip">
+      <h2>文字剪贴板</h2>
+      <p>从下方发送文字，或取回工作舱剪贴板的内容。只在你操作时传送。</p>
+      <textarea placeholder="在这里粘贴文字" rows="6" aria-label="剪贴板文字"></textarea>
+      <div class="buttons">
+        <button class="plain" data-act="dismiss">取消</button
+        ><button class="plain" data-act="take">取回到 Mac</button
+        ><button class="dark" data-act="send">发送到工作舱</button>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

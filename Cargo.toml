@@ -1,0 +1,22 @@
+[package]
+name = "agentbox"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[[bin]]
+name = "abctl"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1.0"
+libc = "0.2"
+tokio = { version="1", features=["rt-multi-thread","macros","net","io-util","fs","time","signal","process","sync"] }
+axum = {version="0.8", features=["ws"]}
+tower-http = {version="0.6",features=["fs"]}
+futures-util="0.3"
+
+[profile.release]
+strip = true
+lto = "thin"

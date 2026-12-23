@@ -1,0 +1,7 @@
+#!/bin/bash
+# An isolated Linux network namespace may contain dormant, unaddressed tunnel devices.
+set -euo pipefail
+ip -j link show | jq -e '[.[] | select(.flags | index("UP")) | .ifname] == ["lo"]' >/dev/null
+for version in -4 -6; do
+    ip -j "$version" route show table main | jq -e 'length == 0' >/dev/null
+done

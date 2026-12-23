@@ -1,0 +1,491 @@
+#dropGuide {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: #08172077;
+  backdrop-filter: blur(4px);
+}
+#dropGuide > div {
+  max-width: 94vw;
+  width: 440px;
+  background: #fff;
+  padding: 34px;
+  box-shadow: 0 15px 44px #0c142433;
+  border-radius: 24px;
+  text-align: center;
+}
+#dropGuide [data-icon] {
+  font-size: 36px;
+  color: #197354;
+}
+#dropGuide h2 {
+  font-size: 21px;
+  margin: 14px 0 7px;
+}
+#dropGuide p {
+  overflow-wrap: anywhere;
+}
+#dropProgress {
+  accent-color: #237c68;
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+}
+#abortTransfer {
+  pointer-events: auto;
+  margin-top: 15px;
+}
+/* The display is primary. Navigation and detailed controls stay behind the menu. */
+body.view {
+  overflow: hidden;
+  background: #0f1c27;
+}
+body.view header {
+  display: none;
+}
+body.view main {
+  width: 100%;
+  padding: 0;
+}
+#desk,
+#desk:fullscreen,
+#desk.expanded {
+  height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #12202b;
+}
+#desk.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+}
+#deskbar {
+  display: flex;
+  flex: none;
+  height: 48px;
+  background: #10202afa;
+  color: #e8f0f5;
+  gap: 20px;
+  padding: 0 18px 0 14px;
+  box-shadow: 0 1px #e9fff41a;
+  z-index: 2;
+  align-items: center;
+}
+#homeButton {
+  gap: 6px;
+  color: #fff;
+  letter-spacing: -0.55px;
+  padding: 4px 8px 4px 4px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+#homeButton img {
+  width: 28px;
+  background: none;
+  border-radius: 8px;
+}
+#homeButton b {
+  font-weight: 700;
+}
+#homeButton [data-icon] {
+  font-size: 12px;
+  color: #b6c4d2;
+}
+#deskbar button {
+  height: 34px;
+  border: 0;
+  min-width: 32px;
+  border-radius: 8px;
+}
+#deskbar button:hover,
+#deskbar button[aria-expanded='true'],
+#deskbar button.open {
+  background: #ffffff18;
+}
+#deskbar button.open {
+  box-shadow: inset 0 0 0 1px #fff1;
+}
+.actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex: none;
+}
+.actions button {
+  font-size: 14px;
+  padding: 0 7px;
+  color: #e1ebf2;
+}
+.actions #deskNet {
+  color: #c3d0d7;
+  gap: 7px;
+  font-size: 12px;
+  letter-spacing: 0.45px;
+  padding: 0 10px;
+}
+#deskNet i {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: #8291a0;
+}
+#deskNet.ok i {
+  background: #70e9bb;
+  box-shadow: 0 0 0 3px #70e9bb15;
+}
+#deskNet.fail i {
+  background: #ef9e6a;
+}
+#now {
+  margin: 0 0 0 6px;
+  font-size: 13px;
+  letter-spacing: 0.2px;
+  padding: 0 2px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#tasks {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#tasks::-webkit-scrollbar {
+  display: none;
+}
+#tasks button {
+  display: flex;
+  padding: 0 11px 0 7px;
+  gap: 8px;
+  white-space: nowrap;
+  color: #dae2ea;
+  font-size: 13px;
+}
+#tasks .appicon {
+  height: 23px;
+  width: 23px;
+  border-radius: 6px;
+}
+#tasks:empty {
+  height: 1px;
+}
+#viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  background: #0e1e29;
+}
+#canvas {
+  height: 100%;
+  width: 100%;
+  outline: none;
+}
+#canvas canvas {
+  outline: none;
+}
+#keyboard {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.01;
+  resize: none;
+  border: 0;
+  outline: none;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  width: 2px;
+  height: 1px;
+  left: 50%;
+  top: 50%;
+  color: transparent;
+  background: transparent;
+  min-width: 0;
+  font-size: 16px;
+  z-index: 1;
+  caret-color: transparent;
+}
+#keyboard.composing {
+  opacity: 1;
+  width: auto;
+  min-width: 130px;
+  max-width: 240px;
+  height: 36px;
+  line-height: 24px;
+  padding: 6px 12px;
+  color: #172938;
+  background: white;
+  box-shadow: 0 4px 22px #0f192b52;
+  border-radius: 8px;
+}
+#deskNotice {
+  color: #fff;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 19px;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #213f50, #0e1d29 66%);
+}
+#deskNotice img {
+  width: 70px;
+  box-shadow: 0 12px 30px #0002;
+  border-radius: 20px;
+}
+#deskNotice p {
+  font-size: 15px;
+  letter-spacing: 0.3px;
+  color: #bad1ca;
+}
+#dockZone {
+  position: absolute;
+  z-index: 3;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  width: fit-content;
+  max-width: 98%;
+}
+#miniApps {
+  margin-bottom: clamp(20px, 4.7vh, 52px);
+  display: flex;
+  align-items: center;
+  padding: 15px 16px 13px;
+  border-radius: 26px;
+  border: 1px solid #ecfaff47;
+  box-shadow:
+    0 20px 38px #0312184d,
+    inset 0 1px #fff1;
+  background: linear-gradient(115deg, #274655aa, #192f3e99);
+  backdrop-filter: saturate(130%) blur(28px);
+  -webkit-backdrop-filter: saturate(130%) blur(28px);
+  gap: 6px;
+  pointer-events: auto;
+  transition:
+    transform 0.26s ease,
+    opacity 0.2s ease;
+}
+#miniApps button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  border: 0;
+  font-size: 12px;
+  color: #f9fbfd;
+  font-weight: 500;
+  white-space: nowrap;
+  padding: 0 2px;
+  width: 88px;
+  text-shadow: 0 1px 2px #0004;
+}
+#miniApps button .appicon {
+  transition: transform 0.2s;
+  box-shadow:
+    inset 0 1px 1px #fff6,
+    0 3px 7px #00111c40,
+    inset 0 -1px 1px #00172d22;
+  width: 53px;
+  height: 53px;
+  border-radius: 15px;
+}
+#miniApps button:hover {
+  background: none;
+}
+#miniApps button:hover .appicon {
+  transform: translateY(-6px) scale(1.07);
+}
+#miniApps button.live:after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  background: #aff7e6;
+  border-radius: 100%;
+  width: 4px;
+  height: 4px;
+}
+#miniApps button:last-child {
+  margin-left: 6px;
+}
+#miniApps button:last-child:before {
+  content: '';
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 52px;
+  left: -6px;
+  top: 2px;
+  background: #ebffff40;
+}
+#dockZone.compact {
+  height: 6px;
+  pointer-events: auto;
+  width: 420px;
+  align-items: flex-end;
+}
+#dockZone.compact:before {
+  content: '';
+  position: absolute;
+  width: 68px;
+  height: 3px;
+  bottom: 2px;
+  border-radius: 30px;
+  background: #b7c6cc8c;
+}
+#dockZone.compact #miniApps {
+  transform: translateY(120%);
+  opacity: 0;
+  pointer-events: none;
+  margin-bottom: 12px;
+}
+#dockZone.compact:not(.rest):hover,
+#dockZone.compact:not(.rest):focus-within {
+  height: 130px;
+}
+#dockZone.compact:not(.rest):hover #miniApps,
+#dockZone.compact:not(.rest):focus-within #miniApps {
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+#hud {
+  position: absolute;
+  z-index: 6;
+  top: 9px;
+  left: 14px;
+  border-radius: 18px;
+  border: 1px solid #daedfc42;
+  background: #122532f0;
+  color: #eef7fd;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  width: min(300px, 93%);
+  box-shadow: 0 17px 55px #00111f55;
+  padding: 9px;
+  max-height: 96%;
+  overflow: auto;
+}
+#hud a,
+#hud button {
+  display: flex;
+  width: 100%;
+  padding: 11px 14px;
+  font-size: 14px;
+  font-weight: 480;
+  justify-content: flex-start;
+  gap: 13px;
+  line-height: 1.4;
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+}
+#hud a:hover,
+#hud button:hover {
+  background: #ffffff16;
+}
+#hud [data-icon] {
+  color: #b6cddc;
+}
+#hud hr {
+  border: 0;
+  border-top: 1px solid #ffffff1f;
+  margin: 6px 10px;
+}
+.hudState {
+  border-radius: 11px;
+  padding: 13px;
+  background: #ffffff0e;
+  margin-bottom: 6px;
+}
+#hudNet {
+  color: #a6ebcf;
+  font-size: 12px;
+}
+.hudState .line + .line {
+  font-size: 12px;
+  margin-top: 9px;
+  color: #bbccd6;
+}
+@media (max-width: 920px) {
+  #deskbar {
+    gap: 10px;
+    padding: 0 8px;
+  }
+  #tasks button {
+    font-size: 0;
+    gap: 0;
+    padding: 4px 6px;
+  }
+  #miniApps {
+    gap: 4px;
+  }
+  #miniApps button {
+    width: 80px;
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 660px) {
+  #deskbar {
+    height: 44px;
+    gap: 4px;
+    padding: 0 5px;
+  }
+  #now,
+  #homeButton b,
+  #netShort {
+    display: none;
+  }
+  #deskbar button {
+    min-width: 28px;
+  }
+  #deskbar .actions {
+    gap: 0;
+  }
+  #deskbar .actions button {
+    padding: 0 5px;
+    font-size: 13px;
+  }
+  #deskbar #homeButton {
+    gap: 0;
+    padding: 2px;
+  }
+  #miniApps {
+    padding: 11px 10px;
+    gap: 8px;
+    border-radius: 18px;
+    max-width: 100%;
+  }
+  #miniApps button {
+    font-size: 0;
+    gap: 0;
+    width: clamp(33px, 11vw, 48px);
+  }
+  #miniApps button .appicon {
+    width: clamp(33px, 11vw, 48px);
+    height: clamp(33px, 11vw, 48px);
+    border-radius: 12px;
+  }
+  #miniApps button:last-child:before {
+    height: 36px;
+    left: -8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #miniApps,
+  #miniApps button .appicon {
+    transition: none;
+  }
+}

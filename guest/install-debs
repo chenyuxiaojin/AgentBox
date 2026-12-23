@@ -1,0 +1,65 @@
+#!/bin/bash
+# APT resolves the dependency graph and validates signed metadata. Preserve downloads
+# outside the layer and verify every artifact against the current index on reuse.
+set -euo pipefail
+export LC_ALL=C
+cache=/var/cache/agentbox-debs
+if [[ $1 = --one ]];then
+    url=$2; name=$3; digest=$4
+    [[ "$url" = http://deb.debian.org/* || "$url" = https://deb.debian.org/* || "$url" = https://downloads.claude.ai/* ]] || exit 61
+    [[ "$digest" =~ ^[0-9a-f]{64}$ && "$name" = *.deb && "$name" != */* ]] || exit 62
+    src=$cache/$digest.deb
+    dest=/var/cache/apt/archives/$name
+    verify(){ printf '%s  %s\n' "$digest" "$1" | sha256sum -c --status -; }
+    if [[ -f "$dest" ]] && verify "$dest";then exit 0;fi
+    if ! [[ -f "$src" ]] || ! verify "$src";then
+        tmp="$src.$$.part"
+        trap 'rm -f "$tmp"' EXIT
+        # Once curl and the CA bundle are installed, prefer TLS even if APT
+        # printed an http:// mirror URL. Never accept data without the signed hash.
+        download(){
+            if [[ -x /usr/bin/curl && -s /etc/ssl/certs/ca-certificates.crt ]];then
+                local endpoint="https:${url#*:}"
+                endpoint=${endpoint//%7e/\~}
+                endpoint=${endpoint//%2b/+}
+                /usr/bin/curl -q -fLsS --proto '=https' --proto-redir '=https' \
+                    --connect-timeout 12 --max-time 480 --speed-time 30 --speed-limit 512 \
+                    --output "$tmp" "$endpoint"
+            else
+                /usr/lib/apt/apt-helper -o Acquire::Retries=1 -o Acquire::http::Timeout=24 \
+                    download-file "$url" "$tmp" "SHA256:$digest" >/dev/null
+            fi
+        }
+        for n in 1 2 3;do
+            if download && verify "$tmp";then
+                mv "$tmp" "$src"; break
+            fi
+            rm -f "$tmp"
+            sleep "$((n*3))"
+        done
+    fi
+    [[ -f "$src" ]] && verify "$src" || { echo "Pending retry: $name" >&2;exit 63; }
+    cp "$src" "$dest"
+    printf 'Ready %s\n' "$name"
+    exit 0
+fi
+install -d -m 0755 -o _apt -g root "$cache"
+install -d -m 0755 /var/cache/apt/archives
+install -d -m 0700 -o _apt -g root /var/cache/apt/archives/partial
+args=(--no-install-recommends -y -o Acquire::ForceHash=sha256 install "$@")
+plan=$(mktemp)
+trap 'rm -f "$plan"' EXIT
+apt-get --print-uris "${args[@]}" >"$plan"
+jobs=$(mktemp)
+trap 'rm -f "$plan" "$jobs"' EXIT
+awk -v q="'" 'substr($1,1,1)==q {
+    if ($4 !~ /^SHA256:/) exit 1
+    printf "%s%c%s%c%s%c", substr($1,2,length($1)-2),0,$2,0,substr($4,8),0
+}' "$plan" >"$jobs"
+for width in 4 2 1; do
+    if xargs -0 -r -n 3 -P "$width" "$0" --one <"$jobs";then break;fi
+    if [[ "$width" = 1 ]];then echo '本轮下载未完成，重新运行将继续使用已校验的包。' >&2;exit 1;fi
+    echo '连接出现波动，稍后仅重试缺少的包。'
+    sleep 12
+done
+apt-get --no-download "${args[@]}"

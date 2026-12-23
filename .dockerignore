@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!guest/packages.sh
+!guest/install-debs
+!guest/apps.sh
+!guest/sshd.conf
+!guest/start
+!guest/session
+!guest/launch
+!guest/ab-mac
+!guest/inspect
+!guest/clip
+!guest/isolated
+!guest/desktop/frames.mjs
+!guest/desktop/landscape.mjs
+!guest/desktop/proxy.env
+!guest/desktop/wallpaper.svg

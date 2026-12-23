@@ -24,7 +24,7 @@ id=$(local_docker run --detach --rm --network none --hostname agentbox --init \
   --mount "type=bind,src=$tmp/key.pub,dst=/run/agentbox.pub,readonly" "$img")
 as_maker(){ local_docker exec -u maker -e HOME=/home/maker "$id" /bin/bash -ec "source /etc/profile.d/agentbox.sh; $1"; }
 for _ in {1..90};do
-  if as_maker 'pgrep -x xfwm4 >/dev/null && pgrep -x xfdesktop >/dev/null && pgrep -x fcitx5 >/dev/null' 2>/dev/null;then break;fi
+  if as_maker 'pgrep -x xfwm4 >/dev/null && pgrep -x xfdesktop >/dev/null && pgrep -x xfce4-session >/dev/null && pgrep -x xfce4-panel >/dev/null && pgrep -x fcitx5 >/dev/null' 2>/dev/null;then break;fi
   sleep .4
 done
 as_maker '
@@ -32,6 +32,21 @@ isolated
 test "$(id -un)" = maker
 test "$AB_SCALE" = 2
 test -s ~/.local/share/keyrings/login.keyring
+test "$(xfconf-query -c xfce4-panel -p /plugins/plugin-1)" = whiskermenu
+test "$(xfconf-query -c xfce4-desktop -p /desktop-icons/style)" = 2
+test -s "$(xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorVNC-0/workspace0/last-image)"
+test "$(xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Alt>F1")" = xfce4-popup-whiskermenu
+test "$(xdg-settings get default-web-browser)" = chromium.desktop
+test "$(xdg-mime query default x-scheme-handler/claude)" = com.anthropic.Claude.desktop
+for entry in agentbox-work agentbox-code agentbox-codex chromium com.anthropic.Claude; do
+  file="$(xdg-user-dir DESKTOP)/$entry.desktop"
+  test -x "$file"
+  desktop-file-validate "$file"
+  cmp "$file" "/usr/local/share/applications/$entry.desktop"
+  gio info -a metadata::xfce-exe-checksum "$file" | grep -Fq "$(sha256sum "$file" |cut -d " " -f1)"
+done
+grep -Fxq "file:///work 项目" ~/.config/gtk-3.0/bookmarks
+grep -Fxq "file:///inbox 素材" ~/.config/gtk-3.0/bookmarks
 ss -ltnH | grep -q "127.0.0.1:2222 "
 ss -ltnH | grep -q "127.0.0.1:5901 "
 xdpyinfo | grep dimensions
@@ -41,12 +56,15 @@ chromium --version
 test -x /usr/bin/claude-desktop
 timeout 15 chromium --headless --disable-gpu --no-first-run --user-data-dir=/tmp/empty-profile --dump-dom about:blank 2>/dev/null | grep -q "<body>"
 launch terminal
-launch browser
-launch desktop
+gio launch "$(xdg-user-dir DESKTOP)/chromium.desktop"
+gio launch "$(xdg-user-dir DESKTOP)/com.anthropic.Claude.desktop"
+gio launch "$(xdg-user-dir DESKTOP)/agentbox-work.desktop"
+gio launch "$(xdg-user-dir DESKTOP)/agentbox-code.desktop"
+gio launch "$(xdg-user-dir DESKTOP)/agentbox-codex.desktop"
 for n in {1..30};do
-  if inspect | jq -e ".display and (.apps | contains([\"desktop\",\"browser\",\"terminal\"]))" >/dev/null;then break;fi
+  if inspect | jq -e ".display and (.apps | contains([\"desktop\",\"browser\",\"terminal\",\"files\",\"code\",\"codex\"]))" >/dev/null;then break;fi
   sleep .6
 done
-inspect | jq -ce "select(.display and .oom==0 and .forward==false and (.apps | contains([\"desktop\",\"browser\",\"terminal\"]))) | {display,forward,oom,apps,memory}"
+inspect | jq -ce "select(.display and .native and .oom==0 and .forward==false and (.apps | contains([\"desktop\",\"browser\",\"terminal\",\"files\",\"code\",\"codex\"]))) | {display,native,forward,oom,apps,memory}"
 '
-echo 'PASS: fresh home, separate identity, offline desktop, browser sandbox and CLI launch'
+echo 'PASS: fresh home, separate identity, Xfce panel, trusted launchers, browser sandbox and offline apps'

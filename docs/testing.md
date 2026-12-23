@@ -33,6 +33,7 @@ bash tests/fresh-image.sh
 | `node tests/lifecycle.cjs --idle-desktop` | 拒绝不合法挂载，切换核心数和显示倍率、重启、恢复原值，并检查主机身份和用户卷 |
 | `node tests/input.cjs` | 空白文档、中文合成输入、复制、粘贴、快捷键与保存 |
 | `node tests/image.cjs` | 生成测试图片，比较跨端 PNG 摘要，并检查舱内 Chromium 的粘贴事件 |
+| `node tests/ui.cjs xfce` | 核对桌面占满窗口，打开应用菜单、右键菜单与 Mac 控制中心，验证剪贴板和菜单快捷键 |
 | `node tests/ui.cjs panel diagnosis health desktop app=terminal app=code app=codex app=browser app=desktop app=files` | 浏览器检查控制台、移动宽度、诊断、自检和六个应用的实际窗口 |
 | `node tests/interactive.cjs` | 模拟拖放、临时视频、舱内发起的 Mac 媒体信息查询和用户批准或拒绝 |
 

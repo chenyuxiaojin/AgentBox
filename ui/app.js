@@ -153,7 +153,7 @@ function updateTasks(g) {
       'live',
       list.some((x) => x.app === b.dataset.launch),
     );
-  $('dockZone').hidden = !screenOnline;
+  $('dockZone').hidden = !screenOnline || !!g?.native;
   $('dockZone').classList.toggle(
     'compact',
     !!list.length && !g.showingDesktop && list.some((w) => Number(w.id) === Number(g.active)),
@@ -339,6 +339,7 @@ const homePath = (s) => s.replace(/^\/Users\/[^/]+(?=\/)/, '~');
 function redraw(d) {
   const { settings: c, guest: g, tools } = d;
   const ready = !!g?.display;
+  if (g) document.body.classList.toggle('native', !!g.native);
   const connecting = !ready && Date.now() - connectAt < 6800;
   badge(
     'running',
@@ -899,12 +900,23 @@ wireKeyboard({
   onError: problem,
   notify: toast,
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('hud').hidden) {
-    menu(false);
-    rfb?.focus();
-  }
-});
+// Capture local controls before the invisible IME bridge sends keys to Linux.
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (page !== 'desk' || locked || e.isComposing || document.querySelector('dialog[open]')) return;
+    const toggle = e.code === 'Space' && e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey;
+    if (toggle || (e.key === 'Escape' && !$('hud').hidden)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      const open = toggle && $('hud').hidden;
+      menu(open);
+      if (!open) rfb?.focus();
+    }
+  },
+  true,
+);
 document.addEventListener('fullscreenchange', () => {
   const container = document.fullscreenElement || document.body;
   container.append($('toast'), $('dropGuide'));

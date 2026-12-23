@@ -13,7 +13,10 @@ const redact = (s) => s.replace(/[0-9a-f]{64}/gi, '[redacted]').replaceAll(homed
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 1340, height: 840 } });
+    const viewport = modes.includes('xfce')
+      ? { width: 1366, height: 800 }
+      : { width: 1340, height: 840 };
+    const page = await browser.newPage({ viewport });
     page.setDefaultTimeout(15000);
     page.on('pageerror', (e) => console.error(redact('JS: ' + e.message)));
     page.on('console', (msg) => {
@@ -60,7 +63,7 @@ const redact = (s) => s.replace(/[0-9a-f]{64}/gi, '[redacted]').replaceAll(homed
       await nav('overview');
       await page.setViewportSize({ width: 390, height: 844 });
       await capture('mobile');
-      await page.setViewportSize({ width: 1340, height: 840 });
+      await page.setViewportSize(viewport);
     }
     if (modes.includes('diagnosis')) {
       await nav('link');
@@ -70,7 +73,7 @@ const redact = (s) => s.replace(/[0-9a-f]{64}/gi, '[redacted]').replaceAll(homed
       await capture('diagnosis');
       await page.setViewportSize({ width: 390, height: 844 });
       await capture('diagnosis-compact');
-      await page.setViewportSize({ width: 1340, height: 840 });
+      await page.setViewportSize(viewport);
     }
     if (modes.includes('health')) {
       await nav('link');
@@ -80,21 +83,50 @@ const redact = (s) => s.replace(/[0-9a-f]{64}/gi, '[redacted]').replaceAll(homed
       console.log(await page.locator('#checkSummary').textContent());
       assert.equal(await page.locator('#checks .bad').count(), 0);
     }
-    if (modes.includes('desktop') || modes.some((x) => x.startsWith('app='))) {
+    if (modes.includes('desktop') || modes.includes('xfce') || modes.some((x) => x.startsWith('app='))) {
       if (!(await page.locator('#desk').isVisible())) await nav('desk');
       await page.waitForFunction(
         () => document.getElementById('displayStatus').textContent === '桌面已连接',
       );
       await page.waitForTimeout(1450);
       await capture('desktop');
+      if (modes.includes('xfce')) {
+        const bounds = await page.locator('#canvas canvas').boundingBox();
+        assert.ok(
+          bounds && Math.abs(bounds.y) < 1 && bounds.height >= viewport.height - 1,
+          'Xfce takes the full window',
+        );
+        assert.equal(await page.locator('#dockZone').isVisible(), false);
+        assert.equal(await page.locator('#tasks').isVisible(), false);
+        await page.mouse.click(40, 16);
+        await page.waitForTimeout(550);
+        await capture('xfce-menu');
+        await page.keyboard.press('Escape');
+        await page.mouse.click(418, 248, { button: 'right' });
+        await page.waitForTimeout(420);
+        await capture('xfce-context');
+        await page.keyboard.press('Escape');
+        await page.locator('#homeButton').click();
+        await page.waitForSelector('#hud:not([hidden])');
+        await page.mouse.move(514, 150);
+        await page.waitForTimeout(200);
+        await capture('xfce-controls');
+        await page.locator('#hud [data-act=paste]').click();
+        await page.waitForSelector('#clip[open]');
+        await page.keyboard.press('Escape');
+        await page.focus('#keyboard');
+        await page.keyboard.press('Control+Alt+Space');
+        await page.waitForSelector('#hud:not([hidden])');
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#hud[hidden]', { state: 'attached' });
+      }
       for (const mode of modes.filter((x) => x.startsWith('app='))) {
         const app = mode.slice(4);
         if (!/^[a-z]{2,15}$/.test(app)) throw Error('invalid app');
-        if (await page.locator('#dockZone').evaluate((e) => e.classList.contains('compact'))) {
-          await page.locator('[data-act=hide]').click();
-          await page.waitForTimeout(550);
-        }
-        await page.locator('#miniApps [data-launch=' + app + ']').click();
+        await page.locator('#homeButton').click();
+        await page.locator('#hud a[href="#overview"]').click();
+        await page.locator('#apps [data-launch=' + app + ']').click();
+        await page.waitForSelector('#canvas canvas');
         await page.waitForTimeout(app === 'desktop' || app === 'browser' ? 5100 : 1900);
         await capture('app-' + app);
       }

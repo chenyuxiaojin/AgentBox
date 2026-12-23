@@ -20,53 +20,12 @@ if [[ ${1:-} = xfce ]]; then
         printf '[Settings]\ngtk-theme-name=Arc-Dark\ngtk-font-name=Noto Sans CJK SC 10\n' >.config/gtk-3.0/settings.ini
     fi
     xset s off; xset -dpms 2>/dev/null || true
-    # Preserve customizations between sessions. Only scale follows the host setting.
-    prop() { xfconf-query -c "$1" -p "$2" -n -t "$3" -s "$4"; }
-    if [[ ! -e .config/agentbox-style-2 ]];then
-        theme=Adwaita
-        [[ ! -d /usr/share/themes/Arc-Dark ]] || theme=Arc-Dark
-        prop xsettings /Net/ThemeName string "$theme"
-        prop xsettings /Net/IconThemeName string Adwaita
-        prop xsettings /Gtk/FontName string 'Noto Sans CJK SC 10'
-        prop xsettings /Gtk/DecorationLayout string 'menu:minimize,maximize,close'
-        prop xsettings /Xft/Antialias int 1
-        prop xsettings /Xft/Hinting int 1
-        prop xfwm4 /general/placement_ratio int 100
-        prop xfwm4 /general/workspace_count int 1
-        prop xfwm4 /general/button_layout string 'O|HMC'
-        prop xfwm4 /general/title_font string 'Noto Sans CJK SC Medium 10'
-        prop xfwm4 /general/theme string "$theme"
-        prop xfwm4 /general/snap_to_border bool true
-        prop xfwm4 /general/show_dock_shadow bool false
-        prop xfce4-desktop /desktop-icons/style int 0
-        prop xfce4-desktop /backdrop/single-workspace-mode bool true
-        for output in VNC-0 0; do
-            k="/backdrop/screen0/monitor$output/workspace0"
-            prop xfce4-desktop "$k/last-image" string /opt/agentbox/desktop/summit.png
-            prop xfce4-desktop "$k/image-style" int 5
-            prop xfce4-desktop "$k/image-show" bool true
-        done
-        prop xfce4-terminal /font-name string 'JetBrains Mono 11'
-        prop xfce4-terminal /font-use-system bool false
-        prop xfce4-terminal /color-background string '#14202b'
-        prop xfce4-terminal /color-foreground string '#f0f4fb'
-        prop xfce4-terminal /color-cursor string '#9beec8'
-        prop xfce4-terminal /misc-menubar-default bool false
-        prop xfce4-terminal /misc-show-unsafe-paste-dialog bool true
-        prop xfce4-terminal /scrolling-lines uint 20000
-        touch .config/agentbox-style-2
-    fi
-    prop xfwm4 /general/theme string "AgentBox-$AB_SCALE"
-    prop xsettings /Gdk/WindowScalingFactor int "$AB_SCALE"
-    prop xsettings /Gtk/CursorThemeSize int "$((24*AB_SCALE))"
-    xfsettingsd --no-daemon &
-    xfwm4 --compositor=on --vblank=off &
-    wm=$!
-    for _ in {1..50}; do wmctrl -m >/dev/null 2>&1 && break; sleep .1;done
-    xfdesktop --disable-wm-check &
+    unset SESSION_MANAGER
+    dbus-update-activation-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR \
+        XDG_SESSION_DESKTOP XDG_SESSION_TYPE DESKTOP_SESSION XDG_MENU_PREFIX GDK_SCALE GTK_IM_MODULE
+    source /opt/agentbox/desktop/configure.sh
     fcitx5 -d --disable=wayland >/run/agentbox/input.log 2>&1
-    wait "$wm"
-    exit
+    exec xfce4-session
 fi
 export XAUTHORITY="$HOME/.Xauthority"
 touch "$XAUTHORITY"

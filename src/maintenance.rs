@@ -63,7 +63,24 @@ fn activate(id: &str) -> Result {
     run(engine::compose(&cfg()?)?.args(["up", "-d", "--no-build", "--force-recreate", "studio"]))?;
     engine::up()?;
     web::open_ui(false)?;
-    health::check()
+    health::check()?;
+    // Version 0.1 has its own launcher and no matching icon theme. Only pause
+    // native file icons on that image. A new session restores them on upgrade.
+    if web::guest(
+        r#"
+        if test -f ~/.config/agentbox-xfce-v1 && ! test -f /opt/agentbox/desktop/panel.xml; then
+            . /etc/profile.d/agentbox.sh
+            if test "$(xfconf-query -c xfce4-desktop -p /desktop-icons/style)" = 2; then
+                touch ~/.config/agentbox-paused-icons &&
+                xfconf-query -c xfce4-desktop -p /desktop-icons/style -s 0
+            fi
+        fi"#,
+    )
+    .is_err()
+    {
+        eprintln!("旧版桌面图标状态未能核对。");
+    }
+    Ok(())
 }
 pub fn change(rollback: bool, apply: bool) -> Result {
     if !apply {

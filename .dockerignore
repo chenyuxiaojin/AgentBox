@@ -1,6 +1,7 @@
 **
 !Dockerfile
 !guest/packages.sh
+!guest/xfce-packages.sh
 !guest/install-debs
 !guest/apps.sh
 !guest/sshd.conf
@@ -12,6 +13,10 @@
 !guest/clip
 !guest/isolated
 !guest/desktop/frames.mjs
-!guest/desktop/landscape.mjs
+!guest/desktop/configure.sh
+!guest/desktop/background.sh
+!guest/desktop/install-apps.sh
+!guest/desktop/panel.xml
+!guest/desktop/whiskermenu.rc
 !guest/desktop/proxy.env
-!guest/desktop/wallpaper.svg
+!guest/desktop/nightshift.png

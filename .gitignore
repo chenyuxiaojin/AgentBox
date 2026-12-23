@@ -1,5 +1,6 @@
 /target/
 /build/
+/guest/desktop/nightshift.png
 *.app/
 .DS_Store
 *.log

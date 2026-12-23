@@ -88,7 +88,8 @@
             data-act="menu"
             aria-label="控制中心"
             aria-expanded="false"
-            title="控制中心"
+            title="控制中心 · Ctrl + Option + 空格"
+            aria-controls="hud"
           >
             <img src="/mark.svg" alt="" /><b>AgentBox</b><span data-icon="down"></span>
           </button>
@@ -133,6 +134,11 @@
             <div class="hudState">
               <div class="line"><b id="hudStatus">工作舱</b><span id="hudNet"></span></div>
               <div class="line"><span id="hudMemory"></span><span id="hudCpu"></span></div>
+            </div>
+            <div class="hostTools">
+              <button data-act="workspace"><span data-icon="folder"></span>访达</button>
+              <button data-act="paste"><span data-icon="paste"></span>剪贴板</button>
+              <button data-act="full"><span data-icon="full"></span>全屏</button>
             </div>
             <a href="#overview"><span data-icon="box"></span>工作舱概览</a>
             <a href="#share"><span data-icon="folder"></span>共享文件</a>
@@ -326,8 +332,12 @@
 ⌘ C       复制所选文字到 Mac
 ⌘ A       全选
 ⌘ F       查找
-⌥ Tab     切换舱内窗口</pre>
-      <p>部分组合键会由浏览器或 macOS 优先响应。端口、共享目录和任务授权都在左上角的控制中心里。</p>
+⌥ Tab     切换舱内窗口
+⌃ ⌥ 空格  打开或关闭控制中心</pre>
+      <p>
+        部分组合键会由浏览器或 macOS
+        优先响应。点击桌面右边缘的小箭头可打开控制中心，管理端口、共享目录和任务授权。
+      </p>
       <div class="buttons"><button data-act="dismissKeys" class="dark">知道了</button></div>
     </dialog>
     <dialog id="clip">

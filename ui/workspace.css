@@ -495,3 +495,106 @@ body.view main {
     transition: none;
   }
 }
+/* The guest owns the desktop, panel and application switching.  Keep the
+   previous web controls only for a rollback to the panel-less 0.1 image. */
+.hostTools {
+  display: none;
+}
+.native #desk {
+  position: relative;
+  overflow: hidden;
+}
+.native #desk.expanded,
+.native #desk:fullscreen {
+  position: fixed;
+}
+.native #tasks,
+.native #deskbar .actions,
+.native #homeButton b,
+.native #homeButton img,
+.native #dockZone {
+  display: none;
+}
+.native #deskbar {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 7;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.native #deskbar #homeButton {
+  width: 15px;
+  min-width: 0;
+  height: 60px;
+  justify-content: center;
+  border: 1px solid #ffffff28;
+  border-right: none;
+  border-radius: 10px 0 0 10px;
+  background: #191b23d9;
+  padding: 0;
+  opacity: 0.92;
+  transition:
+    width 140ms ease,
+    opacity 140ms ease;
+}
+.native #deskbar #homeButton:is(:hover, :focus-visible, [aria-expanded='true']) {
+  width: 27px;
+  background: #232630;
+  opacity: 1;
+}
+.native #homeButton [data-icon] {
+  display: flex;
+  font-size: 14px;
+  color: #e5e8f2;
+  transform: rotate(90deg);
+}
+.native #homeButton[aria-expanded='true'] [data-icon] {
+  transform: rotate(-90deg);
+}
+.native #hud {
+  inset: 50% 34px auto auto;
+  transform: translateY(-50%);
+  width: min(294px, calc(100% - 46px));
+  max-height: calc(100% - 24px);
+  padding: 8px;
+  border-radius: 12px;
+  border-color: #ffffff26;
+  background: #272932f7;
+  color: #edf0f6;
+  box-shadow: 0 16px 54px #08090d77;
+}
+.native #hud .hostTools {
+  display: flex;
+  margin: 2px 3px 8px;
+  gap: 5px;
+}
+.native #hud .hostTools button {
+  background: #ffffff0d;
+  justify-content: center;
+  padding: 10px 2px;
+  gap: 6px;
+  font-size: 13px;
+}
+.native #hud :is(a, button) {
+  border-radius: 7px;
+}
+.native #hud :is(a, button):hover {
+  background: #ffffff1a;
+}
+.native #hud [data-icon] {
+  color: #c8cdd9;
+}
+@media (pointer: coarse) {
+  .native #deskbar #homeButton {
+    width: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .native #deskbar #homeButton {
+    transition: none;
+  }
+}

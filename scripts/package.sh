@@ -1,5 +1,5 @@
 #!/bin/bash
-# Make two clean, offline-inspectable distributions from tracked source only.
+# Package tracked source and the verified release illustration.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
@@ -17,7 +17,9 @@ trap 'rm -rf "$tmp"' EXIT
 dest="$tmp/AgentBox"
 mkdir -p "$dest"
 git archive --format=tar HEAD | tar -xf - -C "$dest"
-git archive --format=zip --prefix=AgentBox/ -o "$tmp/AgentBox-source-$ver.zip" HEAD
+bash guest/desktop/background.sh
+install -m 644 guest/desktop/nightshift.png "$dest/guest/desktop/nightshift.png"
+(cd "$tmp" && /usr/bin/zip -q -r -X "AgentBox-source-$ver.zip" AgentBox)
 mkdir -p "$dest/target/release"
 install -m 755 target/release/abctl "$dest/target/release/abctl"
 # Reinstall from the locked tarball. Never package an edited node_modules directory.

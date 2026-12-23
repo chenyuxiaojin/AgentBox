@@ -3,7 +3,7 @@ use super::*;
 type Probe = (&'static str, &'static str, &'static str);
 const GUEST_TESTS:&[Probe]=&[
     ("SSH 登录",r#"test "$(id -un)" = maker"#,"核对专属公钥和主机身份"),
-    ("桌面与窗口管理器","xdpyinfo >/dev/null 2>&1 && pgrep -x xfwm4 >/dev/null && pgrep -x xfdesktop >/dev/null","等几秒重试或重启工作舱"),
+    ("桌面与应用菜单","xdpyinfo >/dev/null 2>&1 && pgrep -x xfwm4 >/dev/null && pgrep -x xfdesktop >/dev/null && (! test -e /opt/agentbox/desktop/panel.xml || (pgrep -x xfce4-panel >/dev/null && pgrep -x xfce4-session >/dev/null && test -x /usr/bin/xfce4-popup-whiskermenu && test -s /usr/local/share/applications/agentbox-work.desktop))","等几秒重试或重启工作舱"),
     ("项目读写",r#"cd /work && t=$(mktemp .ab-check-XXXXXX) && rm -- "$t""#,"检查 Mac 目录权限、磁盘与挂载"),
     ("素材只读","test -r /inbox && test ! -w /inbox","检查素材挂载的只读标志"),
     ("网络隔离","/usr/local/bin/isolated","存在其他活动网络或路由"),
@@ -63,7 +63,7 @@ pub fn check() -> Result {
     engine::inspect_runtime()?;
     let start = Instant::now();
     loop {
-        if root().join("run/link.sock").exists() && web::guest("pgrep -x xfdesktop >/dev/null && pgrep -x fcitx5 >/dev/null && ss -ltnH |grep -q '127.0.0.1:18081 '").is_ok(){break}
+        if root().join("run/link.sock").exists() && web::guest("pgrep -x xfdesktop >/dev/null && (! test -e /opt/agentbox/desktop/panel.xml || pgrep -x xfce4-panel >/dev/null) && pgrep -x fcitx5 >/dev/null && ss -ltnH |grep -q '127.0.0.1:18081 '").is_ok(){break}
         if start.elapsed() > Duration::from_secs(20) {
             return Err("尚未连好桌面、代理或本机通道，请启动工作舱和控制台后重试".into());
         }

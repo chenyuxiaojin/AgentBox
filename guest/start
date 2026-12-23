@@ -18,6 +18,8 @@ install -m 644 /opt/agentbox/desktop/proxy.env /etc/environment
 printf 'AB_SCALE=%s\n' "${AB_SCALE:-2}" >>/etc/environment
 cat >/etc/profile.d/agentbox.sh <<'PROFILE'
 export DISPLAY=:1 XDG_RUNTIME_DIR=/run/agentbox
+export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=xfce DESKTOP_SESSION=xfce
+export XDG_SESSION_TYPE=x11 XDG_MENU_PREFIX=xfce-
 set -a
 . /etc/environment
 set +a

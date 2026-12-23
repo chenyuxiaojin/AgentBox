@@ -439,6 +439,10 @@ async function update() {
 }
 function navigate() {
   if (!data || locked) return;
+  if (!$('toast').classList.contains('error')) {
+    clearTimeout(toastTimer);
+    $('toast').hidden = true;
+  }
   const id = location.hash.slice(1);
   page = ['overview', 'desk', 'share', 'link', 'settings'].includes(id) ? id : 'desk';
   menu(false);
@@ -900,6 +904,10 @@ document.addEventListener('keydown', (e) => {
     menu(false);
     rfb?.focus();
   }
+});
+document.addEventListener('fullscreenchange', () => {
+  const container = document.fullscreenElement || document.body;
+  container.append($('toast'), $('dropGuide'));
 });
 window.addEventListener('hashchange', navigate);
 window.addEventListener('pagehide', disconnect);

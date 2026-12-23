@@ -43,6 +43,12 @@ body.view {
   overflow: hidden;
   background: #0f1c27;
 }
+body.view #toast {
+  top: 60px;
+  bottom: auto;
+  padding: 10px 16px;
+  border: 1px solid #ffffff26;
+}
 body.view header {
   display: none;
 }

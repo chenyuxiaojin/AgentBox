@@ -73,8 +73,17 @@ const text = 'Drag & drop / 中文';
     await page.locator('#homeButton').click();
     await page.locator('#hud a[href="#share"]').click();
     await page.getByText('在舱内打开').first().waitFor();
-    assert.equal(await page.locator('#inboxPath').textContent(), inbox);
-    assert.equal(await page.locator('#workPath').textContent(), work);
+    for (const [id, real] of Object.entries({ inbox, work })) {
+      const label = await page.locator('#' + id + 'Path').textContent();
+      assert.equal(label, real.replace(homedir(), '~'));
+      assert.ok(!label.includes(homedir()));
+    }
+    await page.locator('nav a[href="#settings"]').click();
+    await page.waitForSelector('#settings:not([hidden])');
+    assert.equal(await page.locator('input[name=work]').inputValue(), work.replace(homedir(), '~'));
+    await page.locator('#settingsForm button').click();
+    await page.getByText('当前设置没有变化').waitFor();
+    assert.equal(await page.locator('#prompt[open]').count(), 0);
     await page.locator('nav a[href="#desk"]').click();
     await page.waitForFunction(
       () => document.getElementById('displayStatus').textContent === '桌面已连接',

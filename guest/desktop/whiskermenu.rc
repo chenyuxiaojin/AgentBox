@@ -1,4 +1,4 @@
-favorites=com.anthropic.Claude.desktop,agentbox-code.desktop,agentbox-codex.desktop,chromium.desktop,xfce4-terminal.desktop,agentbox-work.desktop,agentbox-inbox.desktop,org.xfce.mousepad.desktop,xfce4-screenshooter.desktop,xfce4-taskmanager.desktop
+favorites=com.anthropic.Claude.desktop,agentbox-code.desktop,agentbox-codex.desktop,google-chrome.desktop,xfce4-terminal.desktop,agentbox-work.desktop,agentbox-inbox.desktop,org.xfce.mousepad.desktop,xfce4-screenshooter.desktop,xfce4-taskmanager.desktop
 button-title=应用程序
 button-icon=org.xfce.panel.whiskermenu
 show-button-title=true

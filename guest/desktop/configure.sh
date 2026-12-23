@@ -83,7 +83,7 @@ if [[ ! -e .config/agentbox-xfce-v1 ]]; then
     fi
     desk=$(xdg-user-dir DESKTOP)
     if [[ $desk = "$HOME/"?* && -d $desk && ! -L $desk ]]; then
-        for id in agentbox-work com.anthropic.Claude agentbox-code agentbox-codex chromium; do
+        for id in agentbox-work com.anthropic.Claude agentbox-code agentbox-codex google-chrome; do
             src="/usr/local/share/applications/$id.desktop"
             dst="$desk/$id.desktop"
             if [[ ! -e $dst && ! -L $dst ]]; then
@@ -99,6 +99,7 @@ if [[ ! -e .config/agentbox-xfce-v1 ]]; then
     done
     touch .config/agentbox-xfce-v1
 fi
+bash /opt/agentbox/chrome/shortcuts.sh
 if [[ -f .config/agentbox-paused-icons ]]; then
     prop xfce4-desktop /desktop-icons/style int 2
     rm -f .config/agentbox-paused-icons

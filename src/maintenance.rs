@@ -64,6 +64,11 @@ fn activate(id: &str) -> Result {
     engine::up()?;
     web::open_ui(false)?;
     health::check()?;
+    if web::guest("test ! -x /usr/bin/google-chrome-stable && test -f ~/.config/agentbox-chrome-v1")
+        .is_ok()
+    {
+        web::guest(include_str!("../guest/chrome/shortcuts.sh"))?;
+    }
     // Version 0.1 has its own launcher and no matching icon theme. Only pause
     // native file icons on that image. A new session restores them on upgrade.
     if web::guest(

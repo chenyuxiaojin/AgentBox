@@ -11,6 +11,7 @@ use std::{
 };
 
 type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+mod chrome;
 mod diagnostics;
 mod engine;
 mod health;
@@ -107,6 +108,7 @@ fn main_cmd() -> Result {
             Ok(())
         }
         "check" => health::check(),
+        "chrome" => chrome::command(&args[1..]),
         "ensure-image" => maintenance::install_image(),
         "proxy" => web::change_proxy(args.get(1).ok_or("需要本地混合端口")?),
         "ssh" => run(link::command()
@@ -139,7 +141,7 @@ fn main_cmd() -> Result {
         }
         "stop" => engine::stop(),
         "help" | "--help" => {
-            println!("abctl init --proxy PORT | build [--candidate] | start [--no-open] | up | open [--no-open] | status | shell | ssh CMD | ssh-config | sftp | demo | check | diagnose | proxy PORT | close | stop | upgrade --apply | rollback --apply | remove --apply");
+            println!("abctl init --proxy PORT | build [--candidate] | start [--no-open] | up | open [--no-open] | status | shell | ssh CMD | ssh-config | sftp | demo | check | chrome (install|status|off) | diagnose | proxy PORT | close | stop | upgrade --apply | rollback --apply | remove --apply");
             Ok(())
         }
         _ => Err("未知命令，请使用 abctl help".into()),

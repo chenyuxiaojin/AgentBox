@@ -31,14 +31,18 @@ as_maker '
 isolated
 test "$(id -un)" = maker
 test "$AB_SCALE" = 2
+test ! -e /opt/agentbox/desktop/proxy.env
+test "$http_proxy" = http://127.0.0.1:18080
+test "$http_proxy" = "$https_proxy" && test "$HTTP_PROXY" = "$http_proxy" && test "$HTTPS_PROXY" = "$http_proxy"
+test "$no_proxy" = localhost,127.0.0.1,::1 && test "$NO_PROXY" = "$no_proxy"
 test -s ~/.local/share/keyrings/login.keyring
 test "$(xfconf-query -c xfce4-panel -p /plugins/plugin-1)" = whiskermenu
 test "$(xfconf-query -c xfce4-desktop -p /desktop-icons/style)" = 2
 test -s "$(xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorVNC-0/workspace0/last-image)"
 test "$(xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Alt>F1")" = xfce4-popup-whiskermenu
-test "$(xdg-settings get default-web-browser)" = chromium.desktop
+test "$(xdg-settings get default-web-browser)" = google-chrome.desktop
 test "$(xdg-mime query default x-scheme-handler/claude)" = com.anthropic.Claude.desktop
-for entry in agentbox-work agentbox-code agentbox-codex chromium com.anthropic.Claude; do
+for entry in agentbox-work agentbox-code agentbox-codex google-chrome com.anthropic.Claude; do
   file="$(xdg-user-dir DESKTOP)/$entry.desktop"
   test -x "$file"
   desktop-file-validate "$file"
@@ -52,11 +56,13 @@ ss -ltnH | grep -q "127.0.0.1:5901 "
 xdpyinfo | grep dimensions
 timeout 12 claude --version
 timeout 12 codex --version
-chromium --version
+google-chrome-stable --version
+test ! -e /etc/opt/chrome/policies/managed/agentbox-claude.json
+test "$(/opt/agentbox/chrome/extension status)" = "manual pending"
 test -x /usr/bin/claude-desktop
-timeout 15 chromium --headless --disable-gpu --no-first-run --user-data-dir=/tmp/empty-profile --dump-dom about:blank 2>/dev/null | grep -q "<body>"
+timeout 15 google-chrome-stable --headless --disable-gpu --no-first-run --user-data-dir=/tmp/empty-profile --dump-dom about:blank 2>/dev/null | grep -q "<body>"
 launch terminal
-gio launch "$(xdg-user-dir DESKTOP)/chromium.desktop"
+gio launch "$(xdg-user-dir DESKTOP)/google-chrome.desktop"
 gio launch "$(xdg-user-dir DESKTOP)/com.anthropic.Claude.desktop"
 gio launch "$(xdg-user-dir DESKTOP)/agentbox-work.desktop"
 gio launch "$(xdg-user-dir DESKTOP)/agentbox-code.desktop"

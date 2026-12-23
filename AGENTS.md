@@ -10,7 +10,8 @@
 4. 运行 `bash scripts/preflight.sh --proxy 端口号` 核验候选端口。仅对已选端口操作。请勿改动系统代理、代理客户端的默认出口、远程服务器或其他容器。Docker Desktop 关闭时，启动它可能恢复其他配置为自动重启的容器。
 5. 运行 `bash scripts/install.sh --proxy 端口号 --desktop --no-open` 并等待完成。已有工作舱时仅运行 `bash scripts/install.sh --desktop --no-open`。安装在同一用户下重复执行会保留数据。构建失败先定位首个具体错误，网络暂时中断可重跑，复用已校验的软件包。
 6. 检查 `./target/release/abctl check` 的全部结果，并在用户希望打开时运行 `./target/release/abctl open`。交付桌面图标、项目内备用入口、共享目录、资源上限、代理是否通过测试及未验证事项。应用登录和单次 Mac 任务由用户亲自决定。不得替用户批准未经明确授权的命令。
-7. 升级、回退或移除前先保存工作并确认用户意图。只操作带本项目所有权标记的资源。不得执行 Docker 全局清理，不动其他容器、网络、卷或用户的 SSH 文件。操作入口见 docs/usage.md。
+7. 浏览器默认使用舱内 Google Chrome。Claude in Chrome 会接触网页。仅在用户明确选择安装时，在工作舱已启动后执行 `./target/release/abctl chrome install` 和 `./target/release/abctl chrome status`，核对商店版扩展状态。禁止把此配置写到 Mac 的浏览器或其他 Docker 项目。登录与网站权限交给用户。
+8. 升级、回退或移除前先保存工作并确认用户意图。只操作带本项目所有权标记的资源。不得执行 Docker 全局清理，不动其他容器、网络、卷或用户的 SSH 文件。操作入口见 docs/usage.md。
 
 ## 开发
 

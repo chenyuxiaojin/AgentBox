@@ -4,7 +4,7 @@
 
 1. 打开 Docker Desktop。若它没有运行，启动器会尝试打开它。Docker 可能按原有重启策略恢复其他项目，AgentBox 只管理自己的工作舱。
 2. 双击桌面上的 **AgentBox**。如果需要查看启动过程，双击项目根目录里的 **启动 AgentBox.command**。启动器优先使用独立的 Chrome、Edge 或 Chromium 配置窗口，没有这些浏览器时使用默认浏览器。界面只监听本机，打开控制台不需要给 Docker 分配宿主机端口。
-3. 点击左上角「应用程序」，搜索 Claude、Claude Code、Codex 或 Chromium，也可以按分类浏览。顶部任务栏用来切换窗口，右侧有两个工作区、输入法、时间和显示桌面按钮。
+3. 点击左上角「应用程序」，搜索 Claude、Claude Code、Codex 或 Google Chrome，也可以按分类浏览。顶部任务栏用来切换窗口，右侧有两个工作区、输入法、时间和显示桌面按钮。
 4. 服务要求登录时由你在舱内完成。各应用的 Linux 登录数据由本工作舱管理，不复用 Mac 浏览器资料。若登录链接在浏览器中打开，请保留在舱内浏览器完成回调。
 
 ## 桌面和控制中心
@@ -13,6 +13,26 @@
 - 在桌面空白处点右键可创建文件夹、调整图标或进入「桌面设置」更换壁纸。点面板空白处的右键菜单可调整面板。按 `Alt + F1` 可打开应用菜单，Mac 键盘对应 `Option + F1`，部分机型还需按住 Fn。
 - 点桌面右边缘中间的小箭头，或按 `Ctrl + Option + 空格`，打开 Mac 控制中心。这里能切换全屏、打开访达、传送剪贴板、连接 SSH 和运行自检。按 Esc 收起。
 - 从 0.1 升级时，旧的内置面板如需替换，会先保留为 `~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml.before-agentbox`。自动配置只创建缺少的快捷方式。同名文件会保留，之后可以自由移动或删除快捷方式。
+
+## Claude in Chrome
+
+升级到 0.3 后，工作舱默认使用 Google Chrome。它单独保存登录状态。旧版 Chromium 仍可从应用菜单打开，两个浏览器的账号和历史记录不会自动合并。升级会备份未修改的 Chromium 桌面快捷方式，保留自己编辑过的文件。
+
+[Claude in Chrome](https://support.claude.com/en/articles/12012173-get-started-with-claude-in-chrome) 是 Anthropic 的可选扩展。启用后，Claude 能读取你已登录的页面并操作网页。请先确认你需要它。运行中的工作舱可在 **Mac 上的 AgentBox 目录** 分别执行以下命令。
+
+| 目的 | 命令 |
+| --- | --- |
+| 安装并打开舱内 Chrome | `./target/release/abctl chrome install` |
+| 检查舱内默认浏览器资料中的扩展版本和开关状态 | `./target/release/abctl chrome status` |
+| 撤销舱内自动安装策略，Chrome 可能随之移除扩展及其本地数据 | `./target/release/abctl chrome off` |
+
+安装使用 [Google 的 normal_installed 模式](https://support.google.com/chrome/a/answer/9867568?hl=en)。仅工作舱内的 Google Chrome 会显示由组织管理的提示，这项策略会影响舱内的各个 Chrome 个人资料。Mac 上的 Chrome 配置保持不变。策略只指定扩展的商店编号、下载地址和初始图标位置。启用选择保存在本机专用数据卷里，重建后会恢复。临时停用请直接打开舱内 `chrome://extensions` 关闭开关。
+
+检查时，`managed` 表示已配置自动安装，`enabled` 表示发现已启用的商店版扩展，`disabled` 表示用户已停用，`pending` 表示还没有确认安装。遇到等待超时可重新打开舱内 Chrome 再查。安装命令不会代你登录或批准网页操作。
+
+1. 点舱内 Google Chrome 工具栏上的 Claude 图标登录。看不到时，从拼图图标的扩展列表里打开。
+2. 在 [Claude 的权限菜单](https://support.claude.com/en/articles/12902446-claude-in-chrome-permissions-guide) 选择需要的确认方式。处理已登录的网站前，建议使用逐步询问。
+3. 若需要在 [Claude Code](https://code.claude.com/docs/en/chrome) 中操作浏览器，在舱内终端运行 `claude --chrome`，阅读首次连接提示。输入 `/chrome` 查看连接和管理网站权限。
 
 ## 文件和输入
 

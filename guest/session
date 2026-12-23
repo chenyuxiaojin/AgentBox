@@ -11,7 +11,7 @@ if [[ ${1:-} = xfce ]]; then
     gnome-keyring-daemon --start --components=secrets >/dev/null
     mkdir -p .config/{xfce4,fcitx5,gtk-3.0} Desktop Downloads
     if [[ ! -e .config/xfce4/helpers.rc ]];then
-        printf 'WebBrowser=chromium\nTerminalEmulator=xfce4-terminal\nFileManager=thunar\n' >.config/xfce4/helpers.rc
+        printf 'WebBrowser=google-chrome\nTerminalEmulator=xfce4-terminal\nFileManager=thunar\n' >.config/xfce4/helpers.rc
     fi
     if [[ ! -e .config/fcitx5/profile ]];then
         printf '[Groups/0]\nName=Default\nDefault Layout=us\nDefaultIM=pinyin\n\n[Groups/0/Items/0]\nName=keyboard-us\nLayout=\n\n[Groups/0/Items/1]\nName=pinyin\nLayout=\n\n[GroupOrder]\n0=Default\n' >.config/fcitx5/profile

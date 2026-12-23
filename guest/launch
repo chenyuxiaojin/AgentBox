@@ -10,7 +10,12 @@ shift
 terminal=(xfce4-terminal --disable-server --hide-menubar --working-directory=/work --geometry=100x28)
 case "$name" in
   desktop) set -- claude-desktop --proxy-server="$https_proxy" --force-device-scale-factor="$AB_SCALE" --password-store=gnome-libsecret -- "$@" ;;
-  browser) set -- chromium --proxy-server="$https_proxy" --force-device-scale-factor="$AB_SCALE" --no-first-run --no-default-browser-check -- "$@" ;;
+  browser|private-browser)
+    flags=()
+    if [[ $name = private-browser ]]; then flags+=(--incognito); fi
+    set -- google-chrome-stable --proxy-server="$https_proxy" --force-device-scale-factor="$AB_SCALE" \
+      --no-first-run --no-default-browser-check "${flags[@]}" -- "$@" ;;
+  chromium) set -- chromium --proxy-server="$https_proxy" --force-device-scale-factor="$AB_SCALE" --no-first-run --no-default-browser-check -- "$@" ;;
   code) set -- "${terminal[@]}" --class=BoxClaudeCode --title='Claude Code' --hold -x claude ;;
   codex) set -- "${terminal[@]}" --class=BoxCodex --title=Codex --hold -x codex ;;
   terminal) set -- "${terminal[@]}" --title=AgentBox ;;

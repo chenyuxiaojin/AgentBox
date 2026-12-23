@@ -4,11 +4,11 @@
 
 在 Apple 芯片 Mac 上，用 Docker Desktop 运行完整的中文 Xfce 桌面。它有自己的应用菜单、用户目录、SSH 密钥和网络出口。Mac 上的文件可以直接在工作舱里使用。要借用 Mac 做转码或渲染时，先查看具体命令，再决定是否运行。
 
-[下载 Apple 芯片版](https://github.com/chenyuxiaojin/AgentBox/releases/latest) · [安装前检查](AGENTS.md) · [使用与排障](docs/usage.md) · [@chenyuxiaojin](https://github.com/chenyuxiaojin)
+[下载 Apple 芯片版](https://github.com/chenyuxiaojin/AgentBox/releases/latest) · [安装前检查](AGENTS.md) · [使用与排障](docs/usage.md)
 
 ## 交给 Agent 安装
 
-复制下面的提示词。只需另行告诉 Agent 想让工作舱使用的本机代理端口。
+复制下面的提示词。首次安装时，另行告诉 Agent 你在这台 Mac 上选择的代理端口。端口保存在仓库外的本机设置中，无需提供节点地址、订阅链接或密码。
 
 > 请在我的 Apple 芯片 Mac 上用 Docker Desktop 独立安装 https://github.com/chenyuxiaojin/AgentBox 。先阅读仓库根目录的 AGENTS.md，执行预检。只使用我确认的本机 HTTP 或混合代理端口。安装后跑完自检，确认项目双向读写、素材只读、SSH 和容器内代理都可用，给出桌面入口和实际结果。保留其他容器、日常代理、SSH 和登录配置。不要代登录或导入个人凭据。
 
@@ -45,13 +45,17 @@ bash scripts/install.sh --desktop
 
 **重要**　项目目录是同一份文件。在工作舱里删除项目文件也会删除 Mac 上的对应文件。Mac 任务使用本机用户权限，获批的程序可能读取其他文件或使用本机网络。只确认你认识的完整命令。
 
+## 在 Chrome 里使用 Claude
+
+舱内默认浏览器是 Google Chrome。需要 Claude 读取和操作网页时，可在用户同意后从 Mac 上的仓库目录执行 `./target/release/abctl chrome install`，从 Chrome 官方商店安装 [Claude in Chrome](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn)。默认不安装扩展。用户自行登录、选择权限和连接 Claude Code。[了解安装范围和停用方式](docs/usage.md#claude-in-chrome)
+
 ## 遇到超时
 
 从桌面右边缘的小箭头进入「连接与自检」，先点「环境自检」，再点「对比线路」。你可以看到同一批网站从 Mac 指定代理和工作舱发起的请求各用了多少时间。收到 HTTP 403 或 404 说明网站已响应这次匿名探测，账号登录情况还需要在对应应用里确认。
 
 ## 范围
 
-- 包含 Claude Desktop、Claude Code、Codex、Chromium、终端和文件管理器。各应用使用自己的官方登录流程。可用性、订阅、身份验证由相应服务决定。
+- 包含 Claude Desktop、Claude Code、Codex CLI、Google Chrome、终端和文件管理器。保留 Chromium 供旧工作舱使用。各应用使用自己的官方登录流程。可用性、订阅、身份验证由相应服务决定。
 - 单个 Compose 项目。保留两个独立命名卷，桌面数据和 SSH 主机身份能跨容器重建保存。多人共享仓库时，每台机器独立生成密钥。
 - 运行期只开放经过验证的本机控制台。桌面与 SSH 通过 Docker 和 SSH 隧道访问。需要联网的程序应支持 HTTP 代理。没有通用的 UDP、透明网络转发和音频串流。
 - 目前在 Apple Silicon 与 Docker Desktop 上测试。暂未支持 Windows、Intel Mac、同时多开多个工作舱，以及替代 Docker Desktop 的其他引擎。

@@ -7,6 +7,8 @@ AgentBox 是独立的本机 Docker 工作桌面项目。各产品名称用于说
 | [Docker Desktop](https://www.docker.com/products/docker-desktop/) 和 Docker Compose | 由用户在 Mac 上安装。只使用本机 desktop-linux 上下文 |
 | [Debian](https://www.debian.org/) | [Dockerfile](../Dockerfile) 固定 trixie-slim 基础镜像摘要。APT 校验软件源签名，安装器按索引中的 SHA-256 校验下载 |
 | OpenSSH、TigerVNC、Xfce、Fcitx 5、GNOME Keyring、Chromium、字体和主题 | 从 Debian 仓库安装，清单见 [packages.sh](../guest/packages.sh) 与 [xfce-packages.sh](../guest/xfce-packages.sh)。版权说明在镜像的 `/usr/share/doc/<包名>/copyright` |
+| [Google Chrome](https://www.google.com/linuxrepositories/) | [安装模块](../guest/chrome/install.sh) 只导入指定的 Google 主密钥，核对已签名的 ARM64 稳定版索引及安装包 SHA-256。下载或验证失败时停止。 |
+| [Claude in Chrome](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) | 用户选择安装后，由舱内的 Chrome 向官方商店下载并更新。[策略](../guest/chrome/claude.json) 和[开关](../guest/chrome/extension) 可单独检查。 |
 | [Claude Desktop](https://claude.ai/download) | Linux ARM64 稳定软件源。校验签名公钥指纹与 APT 元数据。公钥变化时暂停安装并核验 |
 | [Node.js](https://nodejs.org/dist/v22.24.0/) | Linux ARM64 22.24.0。压缩包的 SHA-256 固定在 [apps.sh](../guest/apps.sh) 中 |
 | [Claude Code](https://www.npmjs.com/package/@anthropic-ai/claude-code)、[Codex CLI](https://www.npmjs.com/package/@openai/codex) | 镜像构建时分别安装 2.1.357、0.180.0。安装脚本不使用个人登录凭据 |

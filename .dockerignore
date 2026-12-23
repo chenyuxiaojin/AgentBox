@@ -4,6 +4,10 @@
 !guest/xfce-packages.sh
 !guest/install-debs
 !guest/apps.sh
+!guest/chrome/install.sh
+!guest/chrome/extension
+!guest/chrome/shortcuts.sh
+!guest/chrome/claude.json
 !guest/sshd.conf
 !guest/start
 !guest/session
@@ -18,5 +22,4 @@
 !guest/desktop/install-apps.sh
 !guest/desktop/panel.xml
 !guest/desktop/whiskermenu.rc
-!guest/desktop/proxy.env
 !guest/desktop/nightshift.png

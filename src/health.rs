@@ -16,11 +16,13 @@ const GUEST_TESTS:&[Probe]=&[
     ("Claude Desktop","test -x /usr/bin/claude-desktop && dpkg-query -W claude-desktop","重新构建应用层"),
     ("Claude Code","timeout 10 claude --version","检查命令与架构"),
     ("Codex","timeout 10 codex --version","检查命令与架构"),
-    ("Chromium","chromium --version","检查浏览器安装情况"),
+    ("浏览器","if test -x /opt/agentbox/chrome/extension; then google-chrome-stable --version; else chromium --version; fi","检查浏览器安装情况"),
     ("浏览器沙箱",r#"set -eu
         d=$(mktemp -d /run/agentbox/browser-check-XXXXXX)
         trap 'rm -rf -- "$d"' EXIT
-        timeout 12 chromium --headless --disable-background-networking --disable-sync --no-first-run --disable-gpu --user-data-dir="$d" --dump-dom about:blank 2>/dev/null | grep -q '<body>'"#,"浏览器无法在沙箱中启动，核对 Docker 权限规则")
+        browser=chromium
+        if test -x /opt/agentbox/chrome/extension; then browser=google-chrome-stable; fi
+        timeout 12 "$browser" --headless --disable-background-networking --disable-sync --no-first-run --disable-gpu --user-data-dir="$d" --dump-dom about:blank 2>/dev/null | grep -q '<body>'"#,"浏览器无法在沙箱中启动，核对 Docker 权限规则")
 ];
 
 fn item(name: &str, pass: bool, note: &str) -> Value {

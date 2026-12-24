@@ -91,9 +91,14 @@ RUN set -eux; \
 RUN test -f /defaults/startwm.sh && mv /defaults/startwm.sh /defaults/startwm.base.sh
 
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    nodejs git build-essential python3-venv && node --version && npm --version && rm -rf /var/lib/apt/lists/*
+    nodejs git build-essential python3-venv \
+    arc-theme elementary-xfce-icon-theme xfce4-whiskermenu-plugin fonts-jetbrains-mono librsvg2-bin \
+    && node --version && npm --version && rm -rf /var/lib/apt/lists/*
 
 COPY root/ /
+# 底座 HOME=/config。构建时不能在学生的数据卷里留下 root 独占的字体缓存。
+RUN HOME=/root node /opt/agentbox/desktop/frames.mjs && chmod -R a+rX /opt/agentbox/desktop && \
+    (test ! -d /config/.cache || s6-setuidgid abc test -w /config/.cache)
 RUN find /custom-cont-init.d /usr/local/bin /defaults/startwm.sh -type f \
         -exec sed -i 's/\r$//' {} + -exec chmod 755 {} +
 

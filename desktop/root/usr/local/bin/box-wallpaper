@@ -1,10 +1,10 @@
 #!/bin/bash
 # 设置桌面壁纸（由自启动项在登录时调用）。
 #   box-wallpaper IMG          只在用户没有自己换过壁纸时设置（未设置、XFCE 默认壁纸或本项目的壁纸）
-#   box-wallpaper --force IMG  每次都设置（非作者模式的署名壁纸）
+#   box-wallpaper --force IMG  主动指定壁纸
 FORCE=0; [ "${1:-}" = "--force" ] && { FORCE=1; shift; }
-IMG="${1:-/usr/share/backgrounds/desktop/wallpaper.jpg}"
-[ -r "$IMG" ] || exit 0
+IMG="${1:-/opt/agentbox/desktop/nightshift.png}"
+[ -r "$IMG" ] || exit 1
 mons=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   mons="$(xrandr --listmonitors 2>/dev/null | awk 'NR > 1 { print $NF }')"
@@ -18,7 +18,7 @@ for m in $mons; do
     cur="$(xfconf-query -c xfce4-desktop -p "$base/last-image" 2>/dev/null)"
     if [ "$FORCE" = 0 ] && [ -n "$cur" ]; then
       case "$cur" in
-        /usr/share/backgrounds/xfce/*|/usr/share/backgrounds/desktop/*|/usr/local/share/notice/*) ;;
+        /usr/share/backgrounds/xfce/*|/usr/share/backgrounds/desktop/wallpaper.jpg|/usr/local/share/notice/wallpaper.jpg) ;;
         *) continue ;;   # 用户自己换过壁纸，保留
       esac
     fi

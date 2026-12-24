@@ -11,11 +11,21 @@ restart_desktop() {
 }
 for _ in $(seq 1 30); do pgrep -x xfdesktop >/dev/null && break; sleep 1; done
 last=""
+layout="$HOME/.config/agentbox-arrange-once"
 while sleep 1; do
   cur="$(size)"
   if [ -z "$cur" ] || [ "$cur" = "$last" ]; then continue; fi
   # 拖动窗口边框时尺寸会连续变化，等它停下来
   while sleep 1; do next="$(size)"; [ "$next" = "$cur" ] && break; cur="$next"; done
   restart_desktop
+  # 初始虚拟屏为 1920×1080，高清模式只有 540 个逻辑像素高。等浏览器给出实际尺寸再排一次。
+  # 仅限新建桌面，之后拖动图标、重启和升级都保留用户的布局。
+  if [[ -e "$layout" && ( -n "$last" || "$cur" != 1920x1080 ) ]]; then
+    sleep 1
+    if xfconf-query -c xfce4-desktop -p /desktop-icons/confirm-sorting -n -t bool -s false; then
+      timeout 4 xfdesktop --arrange && rm -f "$layout"
+      xfconf-query -c xfce4-desktop -p /desktop-icons/confirm-sorting -r
+    fi
+  fi
   last="$cur"
 done

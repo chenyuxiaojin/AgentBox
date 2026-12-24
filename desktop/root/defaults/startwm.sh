@@ -23,4 +23,25 @@ for p in "${parts[@]}"; do
 done
 export PATH="$clean"
 
+# 新桌面由底座从 /defaults/xfce 复制配置。已有桌面只迁移原装的十项面板，保留原文件。
+# 必须在 xfconfd 启动前完成，避免它退出时把内存中的旧布局写回来。
+panel="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+menu="$HOME/.config/xfce4/panel/whiskermenu-1.rc"
+if [[ ! -e "$HOME/.config/agentbox-nightshift-v1" ]]; then
+  [[ -e "$panel" ]] || touch "$HOME/.config/agentbox-arrange-once"
+  if [[ -f "$panel" && ! -L "$panel" && ! -e "$panel.before-agentbox" ]] &&
+     grep -Fq 'name="size" type="uint" value="26"' "$panel" &&
+     [[ $(sed -n 's/.*name="plugin-[0-9]*" type="string" value="\([^"]*\)".*/\1/p' "$panel" | paste -sd, -) = applicationsmenu,tasklist,separator,pager,separator,systray,separator,clock,separator,actions ]]; then
+    cp -p "$panel" "$panel.before-agentbox" && install -m 600 /defaults/xfce/xfce4-panel.xml "$panel"
+  fi
+  [[ -e "$menu" ]] || install -Dm600 /opt/agentbox/desktop/whiskermenu.rc "$menu"
+  # 不让地区语言改变启动器所在的目录。已有的用户设置保留。
+  [[ -e "$HOME/.config/user-dirs.dirs" ]] || xdg-user-dirs-update --set DESKTOP "$HOME/Desktop"
+  css="$HOME/.config/gtk-3.0/gtk.css"
+  if [[ ! -e "$css" ]]; then
+    mkdir -p "$(dirname "$css")"
+    printf '%s\n' 'XfdesktopIconView.view { -XfdesktopIconView-cell-text-width-proportion: 2.6; }' > "$css"
+  fi
+fi
+
 exec bash /defaults/startwm.base.sh "$@"

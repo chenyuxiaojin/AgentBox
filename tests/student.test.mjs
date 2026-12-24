@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -11,6 +12,20 @@ import { localDocker, docker } from '../installer/system.mjs'
 import { serve } from '../installer/wizard.mjs'
 
 const c = { name: 'qa', id: 'b123456789abcde0', port: 13200, proxy: '7890', scale: 1, hostrun: false, ...imageTags() }
+test('安装包内置 AgentBox 原图和桌面入口，不需要再下载壁纸', () => {
+  const files = join(root, 'desktop/root')
+  const theme = join(files, 'opt/agentbox/desktop')
+  assert.equal(createHash('sha256').update(readFileSync(join(theme,'nightshift.png'))).digest('hex'),
+    'da5345abad2c7ff8c3c373d987426056fda503732b5b0883d9589f412259f5e9')
+  const panel = readFileSync(join(files,'defaults/xfce/xfce4-panel.xml'),'utf8')
+  const menu = readFileSync(join(theme,'whiskermenu.rc'),'utf8').match(/^favorites=(.*)$/m)[1].split(',')
+  for (const id of ['com.anthropic.Claude','claude-code','google-chrome','claude-duet','claude-update','agentbox-work','xfce4-terminal'])
+    assert.ok(menu.includes(id + '.desktop'), id)
+  assert.match(panel, /value="whiskermenu"/)
+  assert.match(panel, /value="agentbox-work\.desktop"/)
+  assert.match(panel, /value="xfce4-terminal\.desktop"/)
+})
+
 test('不接受地址中的密码、订阅、范围外端口或任意公网主机', () => {
   for (const text of ['', '0','65536','07890','-1','socks5://user:pass@example.org','https://example.org','10.0.0.800:123','8.8.8.8:80','172.32.0.2:7890','7890;true','7890\n--help'])
     assert.throws(() => proxyAddress(text))

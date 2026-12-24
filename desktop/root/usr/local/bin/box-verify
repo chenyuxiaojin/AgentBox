@@ -5,7 +5,14 @@ set -eo pipefail
 ip link show tun0 >/dev/null
 pgrep -x xfce4-session >/dev/null
 test -x /config/.local/bin/claude || { echo 'Claude Code 尚未安装完成。请检查代理后修复环境。' >&2; exit 1; }
-for icon in google-chrome claude-code claude-duet claude-update; do test -x "/config/Desktop/$icon.desktop"; done
+for icon in google-chrome claude-code claude-duet claude-update agentbox-work; do test -x "/config/Desktop/$icon.desktop"; done
+test -r /opt/agentbox/desktop/nightshift.png
+test -x /usr/bin/xfce4-popup-whiskermenu
+for _ in {1..15}; do
+  test ! -e /config/.config/agentbox-nightshift-v1 || break
+  sleep 1
+done
+test -e /config/.config/agentbox-nightshift-v1 || { echo '桌面主题初始化未完成，请检查图形会话。' >&2; exit 1; }
 test -n "$(find /config/Desktop -iname '*claude*.desktop' -exec grep -l 'Exec=.*claude-desktop' {} +)"
 test -f /etc/timezone && test "$(cat /etc/timezone)" = "$TZ"
 test -d "$(cat /etc/agentbox-workspace)"

@@ -13,7 +13,13 @@
 1. **AI 准备电脑。** 启动程序检查 Docker 和 Node.js，缺少时准备安装。第一次使用 Docker Desktop 需要你在系统窗口确认许可、权限，Windows 可能需要启用 WSL 2 并重启。
 2. **你选择网络。** 有代理就填本机混合端口。只有订阅或还没代理，安装页会分别给出客户端配置方法与选择建议。全程用你自己的服务，不经过老师的机器。
 3. **自动进入桌面。** 安装程序通过代理检测后构建桌面，按出口所在地区选择语言和时区。等图形界面、联网及应用都检查通过，浏览器会打开这套桌面。
-4. **在新桌面里登录。** 桌面上有 Claude Desktop、Claude Code (Chrome)、Google Chrome、Claude Duet 网页入口和 Update Claude。Chrome 首次打开会自动下载 Claude in Chrome。请在里面登录自己的账号。
+4. **在新桌面里登录。** 看到 AgentBox 的黑猫壁纸后，就可以打开 Claude Desktop、Claude Code、Google Chrome、Claude Duet 网页入口和 Update Claude。Chrome 首次打开会自动下载 Claude in Chrome。请在里面登录自己的账号。
+
+左上角的应用菜单可以搜索程序，旁边的文件夹和终端按钮可以直接打开项目目录和命令行。桌面的 Claude Code 入口会在项目目录里启动，并启用 Chrome 集成。默认项目目录是本环境的 `/config/projects`，不会自动共享电脑上的文件。
+
+![AgentBox 学生版实机截图，Night Shift 黑猫桌面与 Claude、Chrome、项目入口](docs/student-desktop.png)
+
+截图使用英语环境。菜单语言和时区会跟随代理出口地区，桌面图标按窗口大小排列。
 
 首次打开 Claude Desktop 时，可能会看到 **Choose password for new keyring**。这是新桌面用来保管登录信息的钥匙环。请自己设置一个独立密码，在 Password 和 Confirm 两栏输入相同内容后点 Continue。以后提示解锁时使用这个密码。不要填写电脑开机密码，也不要把任何密码交给 AI。
 
@@ -60,6 +66,8 @@ Mac 在 `mac` 里双击同名 `.command`，Windows 在 `windows` 里双击同名
 | 切回原环境 | | `node agentbox.mjs start --name default` |
 
 普通启动不更新软件，不清除文件。改配置、修复和重建前请保存工作。`/config` 是独立的持久数据卷，默认项目放在 `/config/projects`。容器系统目录里的手动修改可能随重建而丢失。重建备份在 `.agentbox/backups`，可能包含登录资料，勿上传、发给 AI 或共享。
+
+旧版学生桌面要换成 AgentBox 的 Night Shift 黑猫主题，请先保存工作，更新当前 `student` 分支，再运行一次 `repair`。它会重启桌面，沿用当前账号的数据卷。已经换过的个人壁纸、自己布置的面板会尽量保留。
 
 ## 隔离范围
 

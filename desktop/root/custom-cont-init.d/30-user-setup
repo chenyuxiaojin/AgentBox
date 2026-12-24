@@ -68,7 +68,6 @@ rm -f "$H/.config/autostart/org.fcitx.Fcitx5.desktop"
 # 5) 按 GDK_SCALE（由 .env 的 BOX_SCALE 传入）统一设置 XFCE 原生 HiDPI 缩放（2=Retina 锐利 2x，1=普通 1080p 1x）
 SCALE="${GDK_SCALE:-2}"
 XSETTINGS="$H/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
-XFWM4="$H/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
 if [ -f "$XSETTINGS" ]; then
   CUR_SZ=24; [ "$SCALE" = "2" ] && CUR_SZ=48
   sed -i -E \
@@ -76,10 +75,6 @@ if [ -f "$XSETTINGS" ]; then
     -e "s/(name=\"CursorThemeSize\" type=\"int\" value=)\"[0-9]+\"/\1\"${CUR_SZ}\"/" \
     -e "s|<property name=\"WindowScalingFactor\"[^>]*/>|<property name=\"WindowScalingFactor\" type=\"int\" value=\"${SCALE}\"/>|" \
     "$XSETTINGS"
-fi
-if [ -f "$XFWM4" ]; then
-  WM_THEME="Default"; [ "$SCALE" = "2" ] && WM_THEME="Default-xhdpi"
-  sed -i -E "s|(name=\"theme\" type=\"string\" value=)\"[^\"]+\"|\1\"${WM_THEME}\"|" "$XFWM4"
 fi
 
 # 5b) 使用本次启动的地区语言

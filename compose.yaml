@@ -81,7 +81,7 @@ services:
     mem_limit: ${MEM_LIMIT:-6g}
     healthcheck:
       test: ["CMD-SHELL", "ip link show tun0 && curl -qfsS --noproxy '*' -o /dev/null http://127.0.0.1:3000/ && pgrep -x xfce4-session"]
-      start_period: 6m
+      start_period: 18m
       interval: 10s
       timeout: 5s
       retries: 3

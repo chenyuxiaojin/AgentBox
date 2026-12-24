@@ -95,9 +95,25 @@ async function backup(c, progress) {
   console.log('已备份到 .agentbox/backups/' + file + '，请勿分享。')
 }
 
-async function up(c, force) {
-  await compose(c, ['up','-d','--no-build','--wait','--wait-timeout','480', ...(force ? ['--force-recreate'] : [])],
-    { timeout: 510000, verbose: true })
+async function up(c, force, resume = false, progress) {
+  const args = resume ? ['start'] : ['up','-d','--no-build', ...(force ? ['--force-recreate'] : [])]
+  // The official CLI installer downloads into this user's new volume. No filenames or logs leave Docker.
+  let last = '', running = true
+  const probe = c.pending && progress && setInterval(async () => {
+    const size = await compose(c, ['exec','-T','desktop','sh','-c',
+      'if test -x /config/.local/bin/claude; then echo ready; else du -sm /config/.claude/downloads 2>/dev/null | cut -f1; fi'],
+      { timeout: 5000 }).catch(() => '')
+    if (!running || !size || size === last) return
+    last = size
+    if (size === 'ready') progress(3, 'Claude Code 已安装，正在启动图形桌面')
+    else if (/^\d+$/.test(size)) progress(3, '首次下载 Claude Code，已接收约 ' + size + ' MB。请保持代理和安装终端运行。')
+  }, 8000)
+  try {
+    await compose(c, [...args, '--wait','--wait-timeout','1200'], { timeout: 1230000, verbose: true })
+  } finally {
+    running = false
+    clearInterval(probe)
+  }
 }
 const stop = c => compose(c, ['stop','-t','30'], { timeout: 100000 })
 
@@ -154,11 +170,9 @@ export function deploy(options, progress = (_, message) => console.log(message))
       }
       progress(3, '启动独立网关和桌面，按出口地区设置语言与时区')
       try {
-        if (resume) {
-          if (action === 'setup' || old.pending || before.net.state !== 'running' && before.desktop.state === 'running')
-            await stop(c)
-          await compose(c, ['start','--wait','--wait-timeout','480'], { timeout: 510000, verbose: true })
-        } else await up(c, force)
+        if (resume && (action === 'setup' || old.pending || before.net.state !== 'running' && before.desktop.state === 'running'))
+          await stop(c)
+        await up(c, force, resume, progress)
         progress(4, '检查图形界面、Claude Code、Claude Desktop、Chrome 和实际联网')
         const result = await verify(c)
         delete c.pending

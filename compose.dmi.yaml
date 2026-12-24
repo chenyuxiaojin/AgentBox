@@ -1,5 +1,5 @@
-# 由启动脚本按需启用（复制为 compose.override.yaml），不要手动删改。
-# 作用：用内存盘盖住 DMI 硬件信息目录，启动时写入 .env 里的伪造机器信息。
+# 仅当 Docker 虚拟机提供 DMI 目录时，由安装器作为额外的 Compose 文件加载。
+# 沿用 GoldCage 的内存覆盖层，不修改宿主机文件。
 services:
   desktop:
     tmpfs:

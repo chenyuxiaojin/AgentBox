@@ -2,8 +2,8 @@
 # 多开与每套独立身份（被 mac/*.command 调用：source mac/lib-instance.sh）。兼容 macOS 自带的 bash 3.2。
 #
 # 实例：
-#   default    项目根目录的 .env + proxy/sing-box.json，compose 项目名 goldcage
-#   <名字>     instances/<名字>/.env + instances/<名字>/sing-box.json，compose 项目名 goldcage-<名字>
+#   default    项目根目录的 .env + proxy/sing-box.json，compose 项目名 agentbox-claude
+#   <名字>     instances/<名字>/.env + instances/<名字>/sing-box.json，compose 项目名 agentbox-claude-<名字>
 # 每套有自己的端口、数据卷（登录状态彼此独立，可以登录不同账号）、主机名、硬件身份和上游代理配置。
 # 配置格式修订：yyzjjeYv1BO0Kta9lWOL4_sL
 
@@ -42,14 +42,14 @@ instance_list() {
 # 切换到某个实例：设置 INSTANCE / ENV_FILE / PROJECT
 instance_use() {
   INSTANCE="$1"
-  if [ "$INSTANCE" = default ]; then ENV_FILE=".env"; PROJECT="goldcage"
-  else ENV_FILE="$INSTANCES_DIR/$INSTANCE/.env"; PROJECT="goldcage-$INSTANCE"; fi
+  if [ "$INSTANCE" = default ]; then ENV_FILE=".env"; PROJECT="agentbox-claude"
+  else ENV_FILE="$INSTANCES_DIR/$INSTANCE/.env"; PROJECT="agentbox-claude-$INSTANCE"; fi
   [ -f "$ENV_FILE" ] || { echo "找不到实例 $INSTANCE 的配置：$ENV_FILE"; return 1; }
 }
 
 dc() { docker compose -p "$PROJECT" --env-file "$ENV_FILE" "$@"; }
 
-port_of() { ( instance_use "$1" >/dev/null 2>&1 && p="$(get_env DESKTOP_PORT)" && echo "${p:-3000}" ); }
+port_of() { ( instance_use "$1" >/dev/null 2>&1 && p="$(get_env DESKTOP_PORT)" && echo "${p:-13100}" ); }
 
 # 选择实例：参数里给了就用参数；只有一套时直接用；否则列出来让用户选。ALLOW_ALL=1 时多一个"全部"。
 # 结果放在 PICKED（实例名或 all）
@@ -100,12 +100,10 @@ ensure_identity() {
   fi
   v="$(get_env DATA_VOLUME)"
   if [ -z "$v" ]; then
-    if [ "$INSTANCE" = default ] && docker volume inspect claudebox-home >/dev/null 2>&1; then
-      v=claudebox-home      # 旧安装：沿用已有数据卷，登录状态不丢
-    elif [ "$INSTANCE" = default ]; then
-      v=desktop_config
+    if [ "$INSTANCE" = default ]; then
+      v=agentbox_claude_default
     else
-      v="desktop-${INSTANCE}_config"
+      v="agentbox-claude-${INSTANCE}_config"
     fi
     set_env DATA_VOLUME "$v"
   fi
@@ -119,7 +117,7 @@ port_in_use() {
   lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1
 }
 
-free_port() { local p=3100; while port_in_use "$p"; do p=$((p + 1)); done; echo "$p"; }
+free_port() { local p=13101; while port_in_use "$p"; do p=$((p + 1)); done; echo "$p"; }
 
 new_instance() {
   local name="$1" dir base_env base_sb port cur
@@ -139,7 +137,7 @@ new_instance() {
   port="$(free_port)"
   set_env DESKTOP_PORT "$port"
   set_env BOX_HOSTNAME "$(gen_hostname)"
-  set_env DATA_VOLUME "desktop-${name}_config"
+  set_env DATA_VOLUME "agentbox-claude-${name}_config"
   set_env SINGBOX_CONFIG "./$dir/sing-box.json"
   set_env DATA_DIR ""      # 数据放在这套自己的 Docker 数据卷里
 
@@ -229,7 +227,7 @@ first_run_default() {
 apply_dmi_override() {
   local img
   rm -f compose.override.yaml
-  img="$(get_env DESKTOP_IMAGE)"; img="${img:-goldcage-desktop:latest}"
+  img="$(get_env DESKTOP_IMAGE)"; img="${img:-agentbox-claude:local}"
   if docker run --rm --entrypoint test "$img" -d /sys/devices/virtual/dmi/id 2>/dev/null; then
     cp compose.dmi.yaml compose.override.yaml
   fi
@@ -237,7 +235,7 @@ apply_dmi_override() {
 
 # 项目改名前（ClaudeBox）的默认实例，容器属于 compose 项目 claudebox。启动新项目前先移除旧容器，
 # 否则两套会抢同一个端口。数据卷是 external 的，不会被删除。
-legacy_running() { [ "$INSTANCE" = default ] && [ -n "$(docker ps -aq --filter label=com.docker.compose.project=claudebox 2>/dev/null)" ]; }
+legacy_running() { return 1; }
 legacy_down() {
   if legacy_running; then
     echo "  发现改名前的旧容器（项目 claudebox），先移除（数据卷保留）..."
@@ -255,11 +253,11 @@ open_desktop() {
 start_instance() {
   local port img t0 told
   instance_use "$1" || fail "没有这个实例：$1"
-  port="$(get_env DESKTOP_PORT)"; port="${port:-3000}"
+  port="$(get_env DESKTOP_PORT)"; port="${port:-13100}"
   echo
   echo "======== 实例 $INSTANCE ========"
   # 容器常驻后台：已经在运行就直接打开窗口
-  if curl -s -o /dev/null -m 2 "http://127.0.0.1:$port"; then
+  if dc ps --status running -q desktop | grep -q . && curl -s -o /dev/null -m 2 "http://127.0.0.1:$port"; then
     echo "实例 $INSTANCE 已在运行，正在打开桌面..."
     open_desktop "$port"
     return 0
@@ -267,7 +265,7 @@ start_instance() {
   setup_dirs
   ensure_identity
   # 平时直接用本机已有的镜像启动，不检查更新（更新镜像请双击 mac/rebuild.command）；只有第一次没有镜像时才构建
-  img="$(get_env DESKTOP_IMAGE)"; img="${img:-goldcage-desktop:latest}"
+  img="$(get_env DESKTOP_IMAGE)"; img="${img:-agentbox-claude:local}"
   if ! docker image inspect "$img" >/dev/null 2>&1; then
     echo "第一次运行要下载并构建桌面镜像（约 6 GB），通常需要 10–30 分钟，请不要关闭这个窗口。"
     dc build || fail "镜像构建失败，请根据上面的报错排查，或附上这段输出到项目 Issue 反馈"
@@ -285,6 +283,7 @@ start_instance() {
       echo "（新数据卷第一次启动时，要在桌面里装好 Claude Code，网络慢时需要几分钟）"; told=1
     fi
   done
+  curl -fsS -o /dev/null -m 3 "http://127.0.0.1:$port" || fail "桌面未就绪，请检查代理与 desktop 日志"
   open_desktop "$port"
   echo "实例 $INSTANCE 已启动：http://127.0.0.1:$port"
 }
@@ -303,13 +302,13 @@ desktop_app_script() {
 }
 
 ensure_desktop_app() {
-  local app="$HOME/Desktop/GoldCage 金丝笼.app" exe port want img saved="$ENV_FILE" isnew=1
+  local app="$HOME/Desktop/AgentBox Claude.app" exe port want img saved="$ENV_FILE" isnew=1
   [ -d "$HOME/Desktop" ] || return 0
   if is_author; then return 0; fi
   exe="$app/Contents/MacOS/GoldCage"
   ENV_FILE=.env
   port="$(get_env DESKTOP_PORT)"
-  want="$(desktop_app_script "http://127.0.0.1:${port:-3000}")"
+  want="$(desktop_app_script "http://127.0.0.1:${port:-13100}")"
   if [ -d "$app" ]; then
     isnew=0
     if [ "$(cat "$exe" 2>/dev/null)" = "$want" ]; then ENV_FILE="$saved"; return 0; fi
@@ -325,7 +324,7 @@ ensure_desktop_app() {
 <dict>
   <key>CFBundleName</key><string>GoldCage</string>
   <key>CFBundleDisplayName</key><string>GoldCage 金丝笼</string>
-  <key>CFBundleIdentifier</key><string>local.goldcage.launcher</string>
+  <key>CFBundleIdentifier</key><string>local.agentbox.claude.launcher</string>
   <key>CFBundleExecutable</key><string>GoldCage</string>
   <key>CFBundleIconFile</key><string>GoldCage</string>
   <key>CFBundlePackageType</key><string>APPL</string>

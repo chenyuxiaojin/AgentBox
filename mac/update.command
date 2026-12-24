@@ -5,6 +5,6 @@ cd "$(dirname "$0")/.." || exit 1
 . mac/lib-instance.sh
 instance_pick "${1:-}"
 instance_use "$PICKED" || fail "没有这个实例：$PICKED"
-dc exec -u root desktop /usr/local/bin/box-update
+dc exec -u root desktop /usr/bin/with-contenv /usr/local/bin/box-update
 show_notice
 echo "按回车关闭"; read -r

@@ -23,10 +23,10 @@ instance_use "${PICKED}" || fail "没有这个实例：${PICKED}"
 log "实例：${INSTANCE}（compose 项目 ${PROJECT}）"
 ensure_identity
 BAK_DIR="${HOME}/goldcage-backups"
-VOL="$(get_env DATA_VOLUME)"; VOL="${VOL:-claudebox-home}"
-IMG="$(get_env DESKTOP_IMAGE)"; IMG="${IMG:-goldcage-desktop:latest}"
+VOL="$(get_env DATA_VOLUME)"; VOL="${VOL:-agentbox_claude_default}"
+IMG="$(get_env DESKTOP_IMAGE)"; IMG="${IMG:-agentbox-claude:local}"
 PREV="${IMG%%:*}:previous"
-PORT="$(get_env DESKTOP_PORT)"; PORT="${PORT:-3000}"
+PORT="$(get_env DESKTOP_PORT)"; PORT="${PORT:-13100}"
 DATA_DIR="$(get_env DATA_DIR)"
 
 # 改名前（ClaudeBox）的默认实例属于 compose 项目 claudebox：把它当作"当前这套"来停止、备份，重建前再移除。

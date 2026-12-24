@@ -81,11 +81,11 @@ if [ -f "$XFWM4" ]; then
   sed -i -E "s|(name=\"theme\" type=\"string\" value=)\"[^\"]+\"|\1\"${WM_THEME}\"|" "$XFWM4"
 fi
 
-# 5b) 锁定 Chrome Accept-Language 为 en-US,en，清除账号同步带进来的 zh-CN 语言项
+# 5b) 使用本次启动的地区语言
 CHROME_PREFS="$H/.config/google-chrome/Default/Preferences"
 if [ -f "$CHROME_PREFS" ] && command -v jq >/dev/null 2>&1; then
   tmp_prefs="$(mktemp)"
-  if jq '.intl.accept_languages = "en-US,en" | .intl.selected_languages = "en-US,en" | .spellcheck.dictionaries = ["en-US"] | del(.account_values.intl, .account_values.translate_recent_target, .account_values.translate_recent_targets, .translate_blocked_languages, .translate_recent_target)' "$CHROME_PREFS" > "$tmp_prefs" 2>/dev/null; then
+  if jq --arg tag "$REGION_TAG" --arg langs "$REGION_TAG,${REGION_TAG%-*}" '.intl.accept_languages = $langs | .intl.selected_languages = $langs | .spellcheck.dictionaries = [$tag] | del(.account_values.intl, .account_values.translate_recent_target, .account_values.translate_recent_targets, .translate_blocked_languages, .translate_recent_target)' "$CHROME_PREFS" > "$tmp_prefs" 2>/dev/null; then
     mv "$tmp_prefs" "$CHROME_PREFS"
   else
     rm -f "$tmp_prefs"

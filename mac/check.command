@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 1
 instance_pick "${1:-}"
 instance_use "$PICKED" || fail "没有这个实例：$PICKED"
 echo "############ 实例 $INSTANCE 的容器内看到的信息 ############"
-dc exec -u root desktop /usr/local/bin/box-check
+dc exec -u root desktop /usr/bin/with-contenv /usr/local/bin/box-check
 echo
 echo "############ 真机信息（仅显示在你屏幕上，用于对比） ############"
 system_profiler SPHardwareDataType | grep -E "Model Name|Serial Number|Hardware UUID"

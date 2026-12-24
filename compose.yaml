@@ -8,7 +8,7 @@
 # mac/new-instance.command 会自动生成这些配置。
 # 编排版本标识：7z9yIG4cDCuBHGr8dIEWLExu
 
-name: goldcage
+name: agentbox-claude
 
 services:
   # 透明代理网关：通过 TUN 强制把 desktop 的全部流量（TCP/UDP/DNS、含忽略 HTTP_PROXY 的程序）
@@ -30,7 +30,7 @@ services:
     command: ["run", "-c", "/etc/sing-box/config.json"]
     ports:
       # 只绑定本机回环地址，局域网其他设备连不上这个桌面
-      - "127.0.0.1:${DESKTOP_PORT:-3000}:3000"
+      - "127.0.0.1:${DESKTOP_PORT:-13100}:3000"
     restart: unless-stopped
 
   desktop:
@@ -43,18 +43,14 @@ services:
         https_proxy: ${PROXY_URL:-}
         NO_PROXY: localhost,127.0.0.1,::1
         no_proxy: localhost,127.0.0.1,::1
-    image: ${DESKTOP_IMAGE:-goldcage-desktop:latest}
+    image: ${DESKTOP_IMAGE:-agentbox-claude:local}
+    entrypoint: ["/usr/local/bin/region-init"]
     network_mode: "service:net"
     depends_on:
       - net
     environment:
       PUID: "1000"
       PGID: "1000"
-      # 固定为美国洛杉矶时间、地区、语言，禁止变动
-      TZ: America/Los_Angeles
-      LANG: en_US.UTF-8
-      LC_ALL: en_US.UTF-8
-      LANGUAGE: en_US:en
       # 运行期由 net(sing-box TUN) 透明代理全部流量，不注入明文 HTTP_PROXY 环境变量
       # 显示清晰度与 HiDPI 缩放（Mac Retina / 4K 屏用 BOX_SCALE=2 + SELKIES_USE_CSS_SCALING=false 获 1:1 物理像素锐利度；普通 1080p 屏改为 BOX_SCALE=1）
       SELKIES_USE_CSS_SCALING: ${SELKIES_USE_CSS_SCALING:-false}
@@ -103,14 +99,10 @@ volumes:
   # 即使误执行 docker compose down -v 也不会被删除。首次手动部署前先创建：docker volume create <DATA_VOLUME>
   # 卷名会出现在容器的挂载信息里，所以新安装用通用名字；旧安装没设 DATA_VOLUME 时沿用 claudebox-home。
   data:
-    name: ${DATA_VOLUME:-claudebox-home}
+    name: ${DATA_VOLUME:-agentbox_claude_default}
     external: true
   # 未设置共享目录时的空占位卷（所有实例共用，里面没有内容）
   scratch-skills:
-    name: scratch-skills
   scratch-desktop:
-    name: scratch-desktop
   scratch-downloads:
-    name: scratch-downloads
   scratch-code:
-    name: scratch-code

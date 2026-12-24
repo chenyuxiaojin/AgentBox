@@ -1,0 +1,14 @@
+#!/usr/bin/with-contenv bash
+set -eu
+ln -snf "/usr/share/zoneinfo/$TZ" /etc/localtime
+printf '%s\n' "$TZ" > /etc/timezone
+printf 'LANG=%s\nLC_ALL=%s\nLANGUAGE=%s\n' "$LANG" "$LC_ALL" "$LANGUAGE" > /etc/default/locale
+chmod 444 /etc/timezone /etc/default/locale
+rm -f /etc/profile.d/99-claudebox-env.sh /etc/apt/apt.conf.d/99proxy
+printf 'TZ="%s"\nLANG="%s"\nLC_ALL="%s"\nLANGUAGE="%s"\nREGION_TAG="%s"\n' "$TZ" "$LANG" "$LC_ALL" "$LANGUAGE" "$REGION_TAG" > /etc/environment
+sed 's/^/export /' /etc/environment > /etc/profile.d/99-locale.sh
+chmod 644 /etc/environment /etc/profile.d/99-locale.sh
+for policy in /etc/{opt/chrome,chromium}/policies/managed/managed_policies.json; do
+  jq --arg tag "$REGION_TAG" '.ApplicationLocaleValue=$tag | .ForcedLanguages=[$tag,($tag|split("-")[0])] | .SpellcheckLanguage=[$tag]' "$policy" > "$policy.tmp"
+  mv "$policy.tmp" "$policy"
+done

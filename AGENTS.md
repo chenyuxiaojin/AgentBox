@@ -1,21 +1,15 @@
-# AgentBox 安装和维护约定
+# AgentBox Claude 部署说明
 
-若用户要安装这个仓库，按下面顺序完成本机部署。命令从仓库根目录执行。先确认这是用户选择的源码或便携包，保留现有工作。不要把本机配置写回 Git。
+本分支用于 macOS 上的 Claude 隔离桌面。先阅读 README.md、LICENSE。保留 GoldCage 原作者 jidouqie 的署名、许可和 Required Notice。仅限许可允许的非商业用途。
 
-源码入口为 https://github.com/chenyuxiaojin/AgentBox 。无需 Rust 或 Node.js 的便携包在同一仓库的 Releases。使用便携包时，在新的私有临时目录下载同一版本的 `AgentBox-Mac-arm64-版本号.zip` 与 `SHA256SUMS`，用 `shasum -a 256 文件名` 逐字核对摘要，再用 `ditto -x -k` 解压到空目录。只使用版本发布者的原件。不要在下载目录或临时目录直接安装。用户偏好源码或需要查看实现时，优先克隆仓库。请先检查目标文件夹，避免覆盖已有项目。
+## 接到安装请求时
 
-1. 阅读 README.md、compose.yaml、Dockerfile 和 scripts/install.sh。在已有检出目录里先看 git status，保留用户改动。项目必须在 Mac 本地的独立目录中。
-2. 运行 `bash scripts/preflight.sh`。要求 Apple 芯片 Mac、Docker Desktop 和本机 desktop-linux Unix 套接字。源码还需要 Rust 1.85 以上、Cargo、Node.js、npm。便携包具有 BUNDLE.SHA256，先核对整个压缩包来源及外部校验值。不改全局包管理器、开机启动或系统安全策略。
-3. 如果已有该工作舱配置，复用已有端口，省略安装命令中的 `--proxy`。新装时优先使用用户已经指定的本机 HTTP 或混合端口。若没有端口，可在用户允许范围内查看本机正在监听的代理客户端及端口。多条线路时只问用户选用哪一个。无须订阅链接、账号、密码或 SSH 私钥。
-4. 运行 `bash scripts/preflight.sh --proxy 端口号` 核验候选端口。仅对已选端口操作。请勿改动系统代理、代理客户端的默认出口、远程服务器或其他容器。Docker Desktop 关闭时，启动它可能恢复其他配置为自动重启的容器。
-5. 运行 `bash scripts/install.sh --proxy 端口号 --desktop --no-open` 并等待完成。已有工作舱时仅运行 `bash scripts/install.sh --desktop --no-open`。安装在同一用户下重复执行会保留数据。构建失败先定位首个具体错误，网络暂时中断可重跑，复用已校验的软件包。
-6. 检查 `./target/release/abctl check` 的全部结果，并在用户希望打开时运行 `./target/release/abctl open`。交付桌面图标、项目内备用入口、共享目录、资源上限、代理是否通过测试及未验证事项。应用登录和单次 Mac 任务由用户亲自决定。不得替用户批准未经明确授权的命令。
-7. 浏览器默认使用舱内 Google Chrome。Claude in Chrome 会接触网页。仅在用户明确选择安装时，在工作舱已启动后执行 `./target/release/abctl chrome install` 和 `./target/release/abctl chrome status`，核对商店版扩展状态。禁止把此配置写到 Mac 的浏览器或其他 Docker 项目。登录与网站权限交给用户。
-8. 升级、回退或移除前先保存工作并确认用户意图。只操作带本项目所有权标记的资源。不得执行 Docker 全局清理，不动其他容器、网络、卷或用户的 SSH 文件。操作入口见 docs/usage.md。
+1. 确认仓库根目录有 manager/app.mjs 和 mac/管理台.command。已有 Claude 专属版优先复用原目录。若发现 v0.3 或更早的 Rust 版，在新目录安装 main，不覆盖旧程序或数据。检查 macOS、Node.js 20 以上、Docker Desktop、docker compose version 和磁盘剩余空间。使用本机 Docker Unix 套接字。缺少依赖时在用户授权范围内安装。若需系统密码或接受许可，由用户在本机操作。启动 Docker Desktop 后等待 docker info 成功。
+2. 运行 node manager/app.mjs status。已有默认实例时运行 node manager/app.mjs install 复用原配置。首次安装只需用户选定的本机 HTTP + SOCKS5 混合端口，或局域网 IPv4:端口。未知时只问这一项，可以打开 node manager/app.mjs open 让用户本地录入。不要索取订阅、口令、SSH 私钥，不扫描端口，不改系统代理。
+3. 已知端口时执行 node manager/app.mjs install --proxy 端口号。将占位内容替换成用户选定的值。命令先验证两种协议，随后生成私有配置、创建独立数据卷、按需构建镜像并等待桌面就绪。首次下载可能耗时较长，不要重复启动。若用户在管理台只保存了一条线路，直接运行 node manager/app.mjs install 即可，无须查看地址。多开按需追加 --name work 等独立名称。
+4. 运行 node manager/app.mjs status 检查实际端口、就绪状态和时区。使用 curl -fsS -o /dev/null http://127.0.0.1:实际端口/ 验证页面。默认实例可用 docker compose -p agentbox-claude --env-file .env exec -T desktop sh -c 'command -v claude-desktop && test -x /config/.local/bin/claude' 核对应用。命名实例改用 -p agentbox-claude-实例名 --env-file instances/实例名/.env。若应用安装失败如实报告，网页就绪不等于账号登录成功。
+5. 运行 node manager/app.mjs open，交付管理台位置、浏览器桌面链接及验证结果。授权用户自行登录，不开启 Mac 远程登录、hostrun 或额外目录共享。失败时保留已有数据，不清理其他项目，不打印私有配置、令牌、完整环境变量或登录资料。
 
-## 开发
+## 开发验证
 
-- Rust 负责配置、生命周期管理、SSH、浏览器控制台与 Mac 任务。容器初始化在 guest/，显示逻辑在 ui/。仅对必要的目录做挂载。主机数据目录在 Git 外。
-- 修改后运行 `cargo fmt --check`、`cargo clippy --locked --all-targets -- -D warnings` 和 `cargo test --locked`。发布程序用 `bash scripts/compile.sh` 生成，避免路径信息进入二进制文件。
-- 端到端测试使用新建的空闲工作舱。测试可能关闭窗口、切换资源、写入临时文件或短暂断开代理。不要在有用户任务或已登录数据的桌面上抓屏、运行整套验收或做恢复演练。
-- 禁止输出控制台令牌、密钥、认证配置和浏览器资料。不得将运行目录、项目数据、完整日志或桌面截图加入源码包。
+运行 node --test manager/test.mjs 和 node manager/app.mjs status。多实例停启测试只用新建的空白实例，不操作已有登录桌面。

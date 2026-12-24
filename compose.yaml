@@ -1,51 +1,108 @@
-name: agentbox-v1
+# GoldCage —— 隔离的 Claude 桌面工作环境
+# Linux 桌面 + Claude 桌面版 + Claude Code + Chrome，在本机浏览器里打开使用。
+# sudo 免密开放；容器没有 SYS_ADMIN / NET_ADMIN 能力，sudo 也卸不掉伪造的机器信息。
+#
+# 多开：同一份 compose.yaml 可以起多套，每套用自己的 env 文件和 compose 项目名，例如
+#   docker compose -p goldcage-work --env-file instances/work/.env up -d
+# 每套的端口（DESKTOP_PORT）、数据卷（DATA_VOLUME）、主机名（BOX_HOSTNAME）、代理配置（SINGBOX_CONFIG）各不相同。
+# mac/new-instance.command 会自动生成这些配置。
+# 编排版本标识：7z9yIG4cDCuBHGr8dIEWLExu
+
+name: agentbox-claude
+
 services:
-  studio:
-    image: "${AB_IMAGE:-agentbox-local:dev}"
-    container_name: agentbox-v1-studio
-    pull_policy: never
-    hostname: agentbox
-    labels:
-      app.agentbox.owner: "local-v1"
-    network_mode: none
-    init: true
-    security_opt:
-      - no-new-privileges:true
-      - seccomp=./security/browser.json
-    cpus: "${AB_CPU:-2}"
-    mem_limit: "${AB_RAM:-3072}m"
-    shm_size: 768mb
-    pids_limit: 1024
-    restart: "no"
-    stop_grace_period: 20s
-    environment:
-      TZ: "${AB_TZ:-UTC}"
-      AB_SCALE: "${AB_SCALE:-2}"
+  # 透明代理网关：通过 TUN 强制把 desktop 的全部流量（TCP/UDP/DNS、含忽略 HTTP_PROXY 的程序）
+  # 转发到宿主机上游 SOCKS5 代理（端口在 proxy/sing-box.json 中配置）。
+  # desktop 容器本身仍无 NET_ADMIN / SYS_ADMIN / SYS_TIME 权限。
+  net:
+    image: ghcr.io/sagernet/sing-box:latest
+    # 每套各不相同、看起来像真实电脑的主机名；由启动脚本首次运行时随机生成写进 env 文件
+    hostname: ${BOX_HOSTNAME:?请在 env 文件里设置 BOX_HOSTNAME（mac/start.command 会自动生成）}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
     volumes:
-      - home:/home/maker
-      - identity:/var/lib/agentbox
-      - type: bind
-        source: "${AB_PUB:?missing public key}"
-        target: /run/agentbox.pub
-        read_only: true
-        bind: {create_host_path: false}
-      - type: bind
-        source: "${AB_WORK:?missing work directory}"
-        target: /work
-        bind: {create_host_path: false}
-      - type: bind
-        source: "${AB_INBOX:?missing read-only directory}"
-        target: /inbox
-        read_only: true
-        bind: {create_host_path: false}
-    healthcheck:
-      test: ["CMD-SHELL", "ss -ltnH 'sport = :2222' | grep -q '127.0.0.1:2222 ' && ss -ltnH 'sport = :5901' | grep -q '127.0.0.1:5901 ' && pgrep -u maker -x xfwm4 >/dev/null && (! test -f /opt/agentbox/desktop/panel.xml || (pgrep -u maker -x xfce4-panel >/dev/null && pgrep -u maker -x xfdesktop >/dev/null))"]
-      interval: 30s
-      timeout: 6s
-      retries: 3
-      start_period: 12s
+      - ${SINGBOX_CONFIG:-./proxy/sing-box.json}:/etc/sing-box/config.json:ro
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+    command: ["run", "-c", "/etc/sing-box/config.json"]
+    ports:
+      # 只绑定本机回环地址，局域网其他设备连不上这个桌面
+      - "127.0.0.1:${DESKTOP_PORT:-13100}:3000"
+    restart: unless-stopped
+
+  desktop:
+    build:
+      context: ./desktop
+      args:
+        HTTP_PROXY: ${PROXY_URL:-}
+        HTTPS_PROXY: ${PROXY_URL:-}
+        http_proxy: ${PROXY_URL:-}
+        https_proxy: ${PROXY_URL:-}
+        NO_PROXY: localhost,127.0.0.1,::1
+        no_proxy: localhost,127.0.0.1,::1
+    image: ${DESKTOP_IMAGE:-agentbox-claude:local}
+    entrypoint: ["/usr/local/bin/region-init"]
+    network_mode: "service:net"
+    depends_on:
+      - net
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      # 运行期由 net(sing-box TUN) 透明代理全部流量，不注入明文 HTTP_PROXY 环境变量
+      # 显示清晰度与 HiDPI 缩放（Mac Retina / 4K 屏用 BOX_SCALE=2 + SELKIES_USE_CSS_SCALING=false 获 1:1 物理像素锐利度；普通 1080p 屏改为 BOX_SCALE=1）
+      SELKIES_USE_CSS_SCALING: ${SELKIES_USE_CSS_SCALING:-false}
+      SELKIES_SCALING_DPI: "96"
+      GDK_SCALE: ${BOX_SCALE:-2}
+      QT_SCALE_FACTOR: ${BOX_SCALE:-2}
+      # 本机回环低延迟 + 2x Retina 流畅滚动优化：
+      # 原生浏览器光标（0ms跟手）+ 多线程 x264（支持垂直滚动帧间运动补偿，大幅降低 3K 屏滚动卡顿）+ 4:4:4 锐利文字 + 60fps
+      SELKIES_USE_BROWSER_CURSORS: "true"
+      SELKIES_ENCODER: "h264enc,jpeg"
+      SELKIES_VIDEO_CRF: "20,5-50"
+      SELKIES_VIDEO_PAINTOVER_CRF: "12,5-50"
+      SELKIES_VIDEO_FULLCOLOR: "true"
+      SELKIES_JPEG_QUALITY: "92,1-100"
+      SELKIES_PAINT_OVER_JPEG_QUALITY: "100,1-100"
+      SELKIES_CPU_ENCODE_THREADING: "true"
+      SELKIES_FRAMERATE: "60,8-120"
+      SELKIES_MAC_CMD_AS_CTRL: "true"
+      # 浏览器标签页标题和"安装为 App"时的名字。容器里的进程也能读到它，所以默认用通用名字
+      TITLE: ${UI_TITLE:-Desktop}
+      # 作者自用开关（见 desktop/root/usr/local/lib/notice.sh）；其他人留空即可，署名声明会正常显示
+      LICENSE_KEY: ${LICENSE_KEY:-}
+      # 硬件身份（DMI）、machine-id 不再通过环境变量传入：由 10-identity 首次启动时随机生成，存在数据卷里
+    # 不使用 privileged，不挂 docker.sock，不直通任何设备；
+    # 默认能力集里没有 SYS_ADMIN / NET_ADMIN。
+    shm_size: "2gb"
+    # DMI 硬件信息目录的伪造覆盖层在 compose.dmi.yaml 里：
+    # 启动脚本检测到 Docker 虚拟机里有 DMI 信息时，会自动启用它（复制为 compose.override.yaml）。
+    volumes:
+      # 强制 DNS 走 1.1.1.1 / 8.8.8.8（被 sing-box tun0 劫持走远端 DoH，绕过 Docker 127.0.0.11）
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+      # 用户数据（Chrome 资料、Claude 登录状态、Claude Code）。
+      # DATA_DIR 是真机路径时直接存在真机磁盘上；不设置时存在 Docker 虚拟磁盘的命名卷（DATA_VOLUME）里。
+      - ${DATA_DIR:-data}:/config
+      # 可选：宿主机工作目录与 skill 库映射（配合 box-hostrun-setup 自动换算到宿主机满血执行）。
+      # 没设置时挂一个空的命名卷占位，不暴露任何宿主机路径。
+      - ${SKILLS_DIR:-scratch-skills}:/skills
+      - ${DESKTOP_DIR:-scratch-desktop}:/workspace/Desktop
+      - ${DOWNLOADS_DIR:-scratch-downloads}:/workspace/Downloads
+      - ${CODE_DIR:-scratch-code}:/workspace/code
+    mem_limit: ${MEM_LIMIT:-8g}
+    restart: unless-stopped
+
 volumes:
-  home:
-    name: agentbox_home_v1
-  identity:
-    name: agentbox_identity_v1
+  # 设为 external 保护关键数据（登录态、Chrome 资料、Claude Code、SSH 密钥、身份文件），
+  # 即使误执行 docker compose down -v 也不会被删除。首次手动部署前先创建：docker volume create <DATA_VOLUME>
+  # 卷名会出现在容器的挂载信息里，所以新安装用通用名字；旧安装没设 DATA_VOLUME 时沿用 claudebox-home。
+  data:
+    name: ${DATA_VOLUME:-agentbox_claude_default}
+    external: true
+  # 未设置共享目录时的空占位卷（所有实例共用，里面没有内容）
+  scratch-skills:
+  scratch-desktop:
+  scratch-downloads:
+  scratch-code:

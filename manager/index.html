@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>AgentBox Claude · 桌面管理</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f6f2;
+      color: #242824;
+      font:
+        14px/1.6 -apple-system,
+        "PingFang SC",
+        sans-serif;
+    }
+    header {
+      background: #20372f;
+      color: white;
+    }
+    .wrap {
+      max-width: 1100px;
+      margin: auto;
+      padding: 0 28px;
+    }
+    .row,
+    header .wrap,
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header .wrap {
+      height: 74px;
+    }
+    .logo {
+      font-size: 19px;
+      letter-spacing: -0.6px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .logo svg {
+      color: #d8f1ac;
+    }
+    header small {
+      color: #b6ccbe;
+    }
+    h1 {
+      font-size: 30px;
+      letter-spacing: -1px;
+      margin: 0;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    p,
+    small,
+    .muted,
+    footer {
+      color: #67706a;
+    }
+    p {
+      margin: 4px 0 14px;
+    }
+    main {
+      padding: 36px 0 20px;
+    }
+    button,
+    a.btn,
+    input,
+    select {
+      font: inherit;
+      border-radius: 9px;
+      border: 1px solid #d7ddd8;
+      background: white;
+      color: #273e35;
+      padding: 9px 15px;
+      min-height: 41px;
+    }
+    button,
+    a.btn {
+      cursor: pointer;
+      text-decoration: none;
+      font-weight: 550;
+    }
+    button:hover,
+    a.btn:hover {
+      border-color: #497560;
+      background: #eff6ee;
+    }
+    .primary,
+    a.primary {
+      background: #285944;
+      color: white;
+      border-color: #285944;
+    }
+    .primary:hover,
+    a.primary:hover {
+      background: #1c4233;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    input,
+    select {
+      width: 100%;
+      min-width: 0;
+    }
+    label {
+      display: block;
+      margin: 15px 0 6px;
+    }
+    section,
+    article,
+    dialog {
+      border: 1px solid #dfe3dc;
+      background: white;
+      border-radius: 16px;
+      padding: 22px;
+    }
+    section {
+      margin-top: 24px;
+    }
+    #cards {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(min(390px, 100%), 1fr));
+      margin-top: 18px;
+    }
+    article {
+      border-top: 3px solid #8fa695;
+    }
+    article.live {
+      border-top-color: #337353;
+    }
+    .badge {
+      background: #edf0ec;
+      color: #656d67;
+      border-radius: 40px;
+      padding: 4px 11px;
+      font-size: 13px;
+    }
+    .live .badge {
+      background: #e0f2e7;
+      color: #216343;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: 85px 1fr;
+      gap: 7px;
+      margin: 18px 0 22px;
+    }
+    dt {
+      color: #727b74;
+    }
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .actions {
+      justify-content: flex-start;
+      gap: 8px;
+      border-top: 1px solid #ebeee9;
+      padding-top: 16px;
+    }
+    #lines > div {
+      border-top: 1px solid #ecedea;
+      padding-top: 14px;
+      margin-top: 14px;
+    }
+    .address {
+      font:
+        13px ui-monospace,
+        monospace;
+      color: #687169;
+      overflow-wrap: anywhere;
+    }
+    dialog {
+      width: min(430px, 92vw);
+      padding: 26px;
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #14251e66;
+    }
+    dialog .actions {
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+    #notice:not(:empty),
+    #note:not(:empty),
+    #warning:not(:empty) {
+      padding: 12px 15px;
+      background: #e6eee5;
+      border-radius: 10px;
+      margin: 15px 0;
+    }
+    .error,
+    #warning:not(:empty) {
+      background: #fbe8df !important;
+      color: #983819;
+    }
+    footer {
+      padding: 12px 0 28px;
+      font-size: 12px;
+    }
+    footer a {
+      color: inherit;
+    }
+    .empty {
+      text-align: center;
+      padding: 34px 16px;
+    }
+    .empty h2 {
+      margin-bottom: 8px;
+    }
+    #add {
+      margin-left: auto;
+    }
+    #count {
+      margin: 3px 0;
+    }
+    #lines b {
+      margin-right: 14px;
+    }
+    #lines button {
+      padding: 6px 13px;
+      min-height: 32px;
+    }
+    body.first #routes {
+      border: 2px solid #88a692;
+    }
+    body.first #cards {
+      display: none;
+    }
+    @media (max-width: 550px) {
+      .wrap {
+        padding: 0 16px;
+      }
+      main {
+        padding: 24px 0;
+      }
+      article,
+      section {
+        padding: 16px;
+      }
+      h1 {
+        font-size: 25px;
+      }
+      header small {
+        font-size: 11px;
+      }
+      .logo {
+        font-size: 17px;
+      }
+      button,
+      a.btn {
+        padding: 8px 12px;
+      }
+      .actions {
+        gap: 6px;
+      }
+    }
+  </style>
+  <header>
+    <div class="wrap">
+      <strong class="logo"
+        ><svg
+          width="29"
+          height="30"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            d="M15 2 28 9 15 16 2 9Z M2 9v13l13 7 13-7V9 M15 16v13 M8 6l13 7v7"
+          /></svg
+        >AgentBox Claude</strong
+      ><small id="docker">正在连接…</small>
+    </div>
+  </header>
+  <div class="wrap">
+    <main>
+      <div class="row">
+        <div>
+          <h1>Claude 桌面</h1>
+          <p id="count">正在读取本机实例</p>
+        </div>
+        <button id="add" class="primary" disabled>＋ 新建实例</button>
+      </div>
+      <div id="warning"></div>
+      <div id="notice" role="status"></div>
+      <div id="cards"></div>
+      <section id="routes">
+        <div class="row">
+          <h2 id="routeTitle">代理线路</h2>
+          <button id="proxy">＋ 添加代理</button>
+        </div>
+        <p>使用支持 HTTP 和 SOCKS5 的混合端口。每个桌面可以选择不同线路。</p>
+        <div id="lines"></div>
+      </section>
+    </main>
+    <footer>
+      仅限本机使用 · 基于
+      <a
+        href="https://github.com/jidouqie/goldcage"
+        target="_blank"
+        rel="noreferrer"
+        >GoldCage · jidouqie（吉豆茄）</a
+      >
+      二次开发 · 非商业用途
+    </footer>
+  </div>
+  <dialog id="modal">
+    <form id="form">
+      <h2 id="title"></h2>
+      <p id="help"></p>
+      <div id="proxyFields">
+        <label for="label">线路名称</label
+        ><input id="label" maxlength="32" placeholder="例如 工作线路" />
+        <label for="addr">本机混合端口或局域网地址</label
+        ><input
+          id="addr"
+          placeholder="7890 或 192.168.1.10:7890"
+          autocomplete="off"
+        />
+      </div>
+      <div id="fields">
+        <label for="name">实例名称</label
+        ><input
+          id="name"
+          maxlength="20"
+          placeholder="例如 work"
+          pattern="[a-z0-9][a-z0-9\-]{0,19}"
+        />
+        <label for="select">代理线路</label
+        ><select id="select"></select>
+      </div>
+      <div id="note" role="status"></div>
+      <div class="actions">
+        <button type="button" id="cancel">取消</button
+        ><button class="primary" id="submit">确定</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="/ui.js"></script>
+</html>

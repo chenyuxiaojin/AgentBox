@@ -1,215 +1,59 @@
-# GoldCage 技术架构
+# AgentBox Student 的安装与隔离
 
-这份文档说明 GoldCage 由哪些部分组成、每一层怎么隔离、数据和流量怎么走，以及目前已知的限制。部署步骤见 [README](../README.md)。
+继承 [GoldCage 的双容器结构](https://github.com/jidouqie/goldcage/blob/8afb9f0be5236e43caec82423930ef809fff234c/docs/architecture.md)。原作者 jidouqie。学生安装请从[项目首页](../README.md)进入。[原版介绍页](index.html)只作上游参考。
 
-## 1. 设计目标
+## 一套环境如何工作
 
-- **把 Claude 关进一个干净的桌面。** Claude 桌面版、Claude Code、Chrome 都运行在 Docker 容器里的 Linux 桌面中，用户在本机浏览器里操作这个桌面。
-- **环境统一、可预测。** 时区、语言、浏览器语言、网络出口在容器里固定下来，不随宿主机变化。
-- **网络只走代理。** 容器的全部流量都经宿主机的代理出去，代理断了就断网，不会退回直连。
-- **重活交回宿主机（可选）。** 开启 `hostrun` 后，Claude 可以把编译、转码等重任务交给宿主机执行（"大脑在容器，身体在宿主机"）。这一项会改变隔离边界，见第 9 节。
-
-## 2. 总体结构
-
-```
-宿主机（macOS / Windows）
- ├─ 浏览器 ──► http://127.0.0.1:3000（Selkies 网页客户端）
- ├─ 代理软件：SOCKS5 端口（例如 7890）
- ├─ 远程登录 sshd（仅开启 hostrun 时使用）
- └─ Docker Desktop 的 Linux 虚拟机
-     ├─ net 容器（ghcr.io/sagernet/sing-box）
-     │    持有 NET_ADMIN 和 /dev/net/tun；整个网络命名空间归它
-     │    对外只发布 127.0.0.1:3000
-     └─ desktop 容器（goldcage-desktop，本仓库构建）
-          network_mode: service:net（共用 net 的网络，自己没有网卡，也没有网络权限）
-          Selkies → Xvfb :1 → XFCE → Claude 桌面版 / Chrome / Claude Code
-          /config                          ← 数据卷（DATA_VOLUME，每套一个）
-          /skills、/workspace/{Desktop,Downloads,code} ← 宿主机目录（可选，可读写）
+```text
+学生自己的电脑
+├─ 本机 AI → mac/start.command 或 windows/start.bat → agentbox.mjs
+│  ├─ 首次使用 → 一次性配置页 → 验证代理 → Docker Compose
+│  └─ 日常使用 → 读取当前环境 → 启动或复用 → 验收
+├─ 浏览器 → 127.0.0.1 的独立端口 → 桌面服务 3000
+└─ Docker Desktop 的 Linux 虚拟机
+   ├─ net      防火墙、sing-box、TUN → 指定的 SOCKS5 上游
+   └─ desktop  共享 net 的网络空间，运行 XFCE、Selkies、Chrome、Claude
+               /config → 此环境单独的持久数据卷
 ```
 
-### 组成部分
+每套环境只常驻这两个容器。配置页只监听本机随机端口，检查会话和请求来源。安装成功或空闲过期后关闭，无需在线管理服务。Docker 检测和备份命令会短暂使用无网络的工具容器。
 
-| 部分 | 来源 | 作用 |
-|---|---|---|
-| `ghcr.io/sagernet/sing-box` | 直接拉取 | `net` 容器：TUN 透明代理网关 |
-| `lscr.io/linuxserver/webtop:debian-xfce` | 直接拉取 | 底座：Debian + XFCE + Selkies，只用来构建，不直接运行 |
-| `goldcage-desktop` | `desktop/Dockerfile` 本地构建 | `desktop` 容器：在底座上加装 Claude 桌面版、Chrome、字体、脚本、keysync |
-| 数据卷（`DATA_VOLUME`，新安装默认 `desktop_config`） | `docker volume create` | 挂在 `/config`：登录状态、Chrome 资料、Claude Code、SSH 密钥、身份文件（`.machine-id`、`.identity`） |
-| `proxy/sing-box.json` | 由 `.example` 复制 | 网关配置：上游代理端口、DNS、路由 |
-| `.env` | 由 `.env.example` 复制 | 端口、内存上限、缩放倍率、共享目录、伪造机器信息 |
+## 流量边界
 
-## 3. 网络层
+- 下载项目和系统依赖、Docker 拉取镜像由本机和 Docker 引擎完成。构建中的软件包下载传入 HTTP 代理。安装前通过同一混合端口分别测试 HTTP CONNECT 和 SOCKS5，检测地址是 `https://www.gstatic.com/generate_204`。
+- 桌面通过 `network_mode: service:net` 加入网关。只有网关有 `NET_ADMIN` 和 TUN，桌面移除 `NET_ADMIN` 和 `NET_RAW`。两者不挂载 Docker Socket。主机只发布 IPv4 回环地址，不发布 VNC、SSH 或额外管理端口。要求 Docker 引擎 28 及以上，原因见 [Docker 的本机端口说明](https://docs.docker.com/engine/network/port-publishing/)。
+- 网关先设置 IPv4 与 IPv6 出站默认丢弃，再启动代理。保留回环、已建立请求的响应、到指定上游的 TCP 和经过 TUN 的公网流量。桌面画面通过 3000 端口回应本机浏览器。响应路由不授予从该端口主动直连的权限。默认拒绝常见私网、链路本地、Docker 内置 DNS 与直连公网。
+- `proxy/resolv.conf` 以只读方式挂载。普通 DNS 通过 TUN 交给 sing-box，使用同一代理访问 Cloudflare 的 DoH。使用 IPv4 查询。不支持的协议会失败。桌面里的应用不需要再配置宿主机的代理。
+- 地区查询在桌面启动前经网关访问 `ipwho.is`，失败时尝试 `ipinfo.io`。只解析国家代码和时区，按系统支持的地区语言生成 locale，设置 XFCE、Chrome、应用启动参数。不能确认地区就暂停进入桌面。更换客户端出口后请用 config 重新启动。多语言地区、第三方翻译覆盖与账号偏好可能导致不同的界面语言。
+- 上游客户端可能依据目标网站使用不同线路或直连，应给这套桌面指定无直连回退的独立出口。本机代理能接触连接信息。本机管理员、同一用户和能控制 Docker 的程序仍能访问容器与数据。隔离范围不包括恶意宿主机、物理链路、网站的账号识别或服务侧限制。
 
-**流量路径**：desktop 里任何程序发出的连接 → `tun0`（sing-box，gVisor 协议栈，`auto_route` + `strict_route`）→ SOCKS5 → 宿主机 `host.docker.internal:<端口>` → 宿主机代理 → 互联网。
+## 数据和更新
 
-- **DNS**：`/etc/resolv.conf` 以只读方式挂载为 `1.1.1.1 / 8.8.8.8`。sing-box 劫持所有 DNS 查询，改用 1.1.1.1 的 DoH，并经代理发出；只查 IPv4。只有 `host.docker.internal` 用本地解析。
-- **DNS 乐观缓存**（`dns.optimistic`，需要 sing-box 1.14 及以上）：缓存过期的记录先照常返回，同时在后台刷新，最多沿用 1 小时。宿主机代理短暂不可用时，常用域名照样能解析；代理一恢复，连接就能立刻建立，程序不会因为 DNS 失败（`EAI_AGAIN`）而放弃。
-- **改了 `proxy/sing-box.json` 后**：执行 `docker kill -s HUP goldcage-net-1` 就能热加载。不要重启 `net` 容器，桌面容器共用它的网络，重启会把桌面一起断网。
-- **断流保护**：出口只有 `upstream-proxy` 一个，没有 `direct`。宿主机代理一断，容器就断网，不会退回直连暴露真实 IP。
-- **改不了路由**：desktop 容器没有 `NET_ADMIN`，用 sudo 也改不了路由、关不掉 TUN。程序里也没有 `HTTP_PROXY` 之类的明文代理变量。
-- **WebRTC**：Chrome 和 Claude 桌面版的启动参数里带 `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`。
-- **直连例外**：`127.0.0.0/8`、`172.16.0.0/12`（Docker 内部网络）、`192.168.65.0/24`（Docker Desktop 的宿主机地址段）不进 TUN。访问宿主机代理和 SSH 要靠这条路，代价是宿主机上对这些地址监听的服务，容器都能访问。
+- `.agentbox/current` 只记录当前环境名。每套 `.agentbox/<名称>.json` 保存本机混合端口、随机环境 ID、桌面端口、显示配置与镜像标签等。无密码、订阅或账号登录步骤。目录默认不加入 Git。整个项目目录不要多机同步。
+- 安装器以随机 ID 区分 Compose 项目、持久卷与网络，核对容器和卷的归属。启动失败时保留未完成标志，原地重试。普通开关机保留桌面数据。没有自动删除环境的操作。不要用系统级 Docker 清理命令。
+- 默认 `/config/projects` 是项目目录。浏览器资料和 Claude 登录状态也在 `/config` 的独立卷中。备份和卷都包含敏感数据。切勿分享。备份在同一台电脑上，不能代替异地备份。
+- `update` 更新应用。`repair` 以当前镜像配方重建这对容器，复用原卷。`rebuild --check` 仅核对本地配方变化。`rebuild` 先构建新镜像，再停机并把 `/config` 备份到 `.agentbox/backups`，检查归档可读后切换。失败会保留原配置并尝试启动原来在运行的镜像。手动安装到系统目录的程序和共享目录不在该备份内。
+- 默认启动当前环境，`start --name work` 明确切换。`start --all`、`stop --all` 和 `verify --all` 可逐一操作已保存的环境。每个额外环境都需要独立内存和磁盘空间。
 
-### 代理协议：运行时 SOCKS5，构建时 HTTP
+## 仅在本人明确需要时开启的选项
 
-| 阶段 | 协议 | 谁在用 | 配置 |
-|---|---|---|---|
-| 运行时（容器里所有程序上网） | SOCKS5 | sing-box 网关，经 tun0 接住全部流量后转给宿主机代理 | `proxy/sing-box.json` 的 `outbounds[0]` |
-| 构建镜像时（下载 Claude 桌面版、Chrome、apt 包） | HTTP | 构建过程中的 apt、curl，通过 `HTTP_PROXY` 等构建参数 | `.env` 的 `PROXY_URL` |
+以下命令使用安装器。Mac 可把 `node agentbox.mjs` 换成 `bash mac/run.sh`。Windows 可用 `.\windows\config.bat` 传递 config 后面的参数。改配置会重建容器，请先保存工作。
 
-- **运行时为什么用 SOCKS5**：网关在网络层接管所有流量，交给上游的不只是网页，还有 git 的 SSH（22 端口）、WebSocket、各种 API。SOCKS5 是与内容无关的通用转发，任意端口的 TCP 都能转，协议本身也支持 UDP。HTTP 代理只能用 CONNECT 隧道转非网页流量，不支持 UDP，有的还只放行 443 端口。
-- **运行时为什么不用 `HTTP_PROXY` 环境变量**：有的程序不读它，会绕过去直连；有的程序会把它暴露出去。在网络层强制接管不依赖程序配合，断流保护才可靠。
-- **构建时为什么用 HTTP**：构建用的临时容器里没有 sing-box，只能靠环境变量告诉 apt、curl 走代理，这些工具对 `http://` 代理支持最普遍。
-- **对代理软件的要求**：
-  - 代理软件运行在本机，`server` 固定为 `host.docker.internal`。在容器里看，`127.0.0.1` 是容器自己，不是宿主机。
-  - 默认用同一个端口既当 SOCKS5、又当 HTTP，所以需要"混合端口"。Clash / Mihomo、Karing、v2rayN 等软件的默认端口就是这种。
-  - 如果你的软件把两种协议分在两个端口：`sing-box.json` 填 SOCKS5 端口，`PROXY_URL` 填 HTTP 端口。
-  - 不支持带账号密码的上游，需要的话手动在 `outbounds[0]` 里加 `username` / `password`。
-  - 代理在局域网另一台机器上时，把 `server` 和 `PROXY_URL` 改成那台机器的地址，那台机器的代理要允许局域网连接。首次运行 `start` 或新建实例时直接填 `IP:端口` 即可。已实测：Windows 11 用局域网里 Mac 上的 Karing。
-- **UDP**：能不能经 SOCKS5 转出去，取决于代理软件对 SOCKS5 UDP 的支持。在维护者的环境里（macOS + Karing）实测 UDP 转不出去。影响很小：
-  - Claude、Chrome、git 都走 TCP；
-  - DNS 走 DoH（TCP），不受影响；
-  - 网页的 QUIC（HTTP/3）会自动退回 TCP；
-  - 只有网页语音、视频通话这类必须走 UDP 的功能用不了。
-  
-  断流保护仍然有效，UDP 不会绕开代理泄露出去。
+| 目的 | 命令 |
+| --- | --- |
+| 普通屏幕 / 高分屏 | `node agentbox.mjs config --scale 1` 或 `--scale 2` |
+| 共享唯一的课程练习目录 | `node agentbox.mjs config --code-dir "/完整路径/练习"` |
+| 取消代码目录共享 | `node agentbox.mjs config --code-dir off` |
+| 允许到本机 SSH 的连接 | `node agentbox.mjs config --hostrun on` |
+| 再次阻止该连接 | `node agentbox.mjs config --hostrun off` |
 
-## 4. 环境与身份层
+`--code-dir`、`--skills-dir`、`--desktop-dir`、`--downloads-dir` 是**可读写**的授权，分别对应 `/workspace/code`、`/skills`、`/workspace/Desktop`、`/workspace/Downloads`。把参数设为 `off` 取消对应共享。不要共享家目录、密钥或整个磁盘。挂载代码目录后，Claude Code 从该目录启动。
 
-| 项目 | 做法 | 位置 |
-|---|---|---|
-| 时区 / 语言 | 固定 `America/Los_Angeles`、`en_US.UTF-8`，写进 `/etc/timezone`、`/etc/default/locale`（只读）和 `/etc/environment` | `compose.yaml`、`Dockerfile`、`05-locale-proxy` |
-| machine-id | 每台安装首次启动随机生成，存为 `/config/.machine-id`，每次启动复制到 `/etc/machine-id` | `10-identity` |
-| 主机名 | 启动脚本首次运行时随机生成（常见英文名加常见后缀，例如 `maya-desktop`），写进 env 文件的 `BOX_HOSTNAME`，之后不再变。容器没有改主机名的权限，所以必须在宿主机上、容器创建前定下来 | `mac/lib-instance.sh`、`compose.yaml` |
-| 硬件身份 | 容器首次启动时，从常见商用机型（Dell OptiPlex、联想 ThinkCentre、惠普 EliteDesk / ProDesk、华硕 PN 等）里随机选一款，按该厂商真实的格式生成序列号，UUID 随机，存进 `/config/.identity`（仅 root 可读），之后每次启动沿用 | `10-identity` |
-| DMI 覆盖 | 只有 Docker 虚拟机提供 DMI 时才用到：启动脚本检测到后启用 `compose.dmi.yaml`，用 tmpfs 盖住 `/sys/devices/virtual/dmi/id`，写入上面那套硬件身份。Docker Desktop for Mac 的虚拟机没有 DMI，这一层不起作用 | `compose.dmi.yaml`、`10-identity` |
-| 会话环境变量 | 桌面会话启动前，清掉容器配置、Selkies 画面参数和底座内部变量（`SELKIES_*`、`TITLE`、`LSIO_*`、`S6_*` 等），并从 PATH 去掉底座内部目录。身份信息和宿主机路径根本不再通过环境变量传进容器 | `desktop/root/defaults/startwm.sh` |
-| 卷名与占位目录 | 卷名会出现在 `/proc/self/mountinfo` 里，新安装用通用名字；未设置的共享目录挂空的命名卷（`scratch-*`），不挂宿主机路径 | `compose.yaml` |
-| 网页标题 | `UI_TITLE`（默认 `Desktop`），也是 Chrome"安装为应用"时的默认名字。它也会出现在 Selkies 进程的环境里，所以默认不用项目名；安装时可以在 Chrome 的对话框里改名 | `compose.yaml` |
-| 硬件可见性 | 容器看到的是 Docker 虚拟机：CPU 没有型号，核数和内存是虚拟机分配的；没有 Wi‑Fi、蓝牙设备 | Docker Desktop |
-| Chrome 语言与同步 | 托管策略：`ApplicationLocaleValue=en-US`、`ForcedLanguages`、`SpellcheckLanguage`，禁止同步 `preferences` | `desktop/root/etc/opt/chrome/policies/managed/` |
-| Chrome 首选语言 | 每次启动把 `Preferences` 里的 `accept_languages` 改回 `en-US,en`，并清掉同步带进来的中文项 | `30-user-setup` |
-| 输入法 | 容器里不运行任何输入法进程（fcitx5 已安装，但默认不启动）。中文由宿主机的输入法组字，经 Selkies 送进来 | `30-user-setup`、第 7 节 |
+Hostrun 沿用 GoldCage 的可选 Mac 工具。开启网络许可只对宿主机 SSH 端口生效，不会自动开启远程登录或设置 SSH 密钥。配置前先阅读容器内 `box-hostrun-setup --help` 和[上游说明](https://github.com/jidouqie/goldcage/tree/8afb9f0be5236e43caec82423930ef809fff234c)。完成配对后容器可以借用宿主机账号执行命令，会改变文件和网络隔离范围。关闭网络许可不会撤销已配对的 SSH 凭据。日常学习建议保持默认。
 
-**为什么这样随机。** 代码一开源，所有人都知道默认值和生成规则。所以要求是三条：
-- **每台都不一样**：不能所有安装共用一套固定值，那样等于给所有用户打了同一个标签；
-- **每个值都像真的**：不用 `box-3f9a` 这类一眼可识别的格式，取值范围要足够大，不能窄到让范围本身成为特征；
-- **同一台永远不变**：每次启动都换反而可疑，还会被当成新设备。
+## 验证和排查
 
-旧安装的 env 文件里如果写的是明确的值，保持不变；如果还是旧版本的固定默认值（例如主机名 `debian-desktop`），下次启动时会换成随机生成的值。
-
-`box-check`（在容器里以 root 运行）会把以上各项逐一查一遍：DMI、网卡与 MAC、硬件设备、挂载路径里有没有真实用户名、权限、时间与地区、网络与代理连通。第 8 部分"身份与特征"会检查主机名、硬件身份、卷名、网页标题、会话环境变量，以及有没有带项目名的文件，发现开源后人人都知道的默认值时直接报警。
-
-## 5. 权限层
-
-- desktop 不是特权容器，没有挂载 `docker.sock`，也没有直通任何设备。
-- 容器里 sudo 不用密码，但即使是 root，也只有 Docker 默认的 14 项能力：没有 `SYS_ADMIN`、`NET_ADMIN`、`SYS_TIME`、`SYS_PTRACE`、`SYS_MODULE`。所以 root 也卸载不了 DMI 覆盖层，改不了路由和系统时钟。
-- 使用 Docker 默认的 seccomp 规则。
-- 内存上限由 `MEM_LIMIT` 控制（建议设为 Docker 虚拟机内存减 2 GB），`/dev/shm` 为 2 GB。
-
-## 6. 桌面与串流层（Selkies）
-
-- 底座镜像用 [Selkies](https://github.com/selkies-project) 把桌面串流到浏览器：`Xvfb :1` 上运行 XFCE，Selkies 抓取画面，用 x264 编码（4:4:4、60 帧、多线程），通过 WebSocket 推给浏览器；键盘鼠标事件反方向送回，用 XTEST 注入 X。
-- 画面参数都在 `compose.yaml` 里，以 `SELKIES_*` 开头。`BOX_SCALE=2` 时，桌面按 2 倍 HiDPI 渲染，适合 Retina 屏。
-- **固定像素密度**：Selkies 的网页客户端默认用"浏览器窗口尺寸 × 显示器像素密度"作为远程分辨率。浏览器在 Retina 屏（密度 2）和普通屏（密度 1）之间拖动时，分辨率会在 3024×1820 和 1512×910 之间来回跳；桌面程序的缩放倍率是固定的，所以界面会忽大忽小，分辨率变大后旧窗口也不会跟着变，多出来的区域是黑的。现在的做法是：
-  - 镜像里准备两份网页客户端：`web-fixed` 在页面最前面把 `devicePixelRatio` 固定为桌面缩放倍率（`GDK_SCALE`，来自 `BOX_SCALE`）；`web-notice` 在它基础上再加署名条。
-  - `40-notice` 启动时选用其中一份，写进 `SELKIES_WEB_ROOT`。
-  - 结果是窗口无论放在哪块屏上，远程分辨率都一样，界面大小一致；普通屏上画面按 2 倍分辨率渲染再缩小显示。实测：像素密度 1 和 2 的浏览器请求的分辨率相同。
-- 端口：Selkies 在容器里监听 3000（HTTP）和 3001（HTTPS），只有 3000 经 `net` 容器发布到宿主机的 `127.0.0.1`。
-- 访问地址：网页客户端解码画面要用浏览器的 WebCodecs，它只在"安全上下文"里可用。所以用 HTTP 访问时，只能用 `http://127.0.0.1:3000` 或 `http://localhost:3000`；换成局域网 IP 或其他主机名，页面会提示需要 HTTPS。
-- 访问控制沿用底座的默认值：不需要登录（`SELKIES_ENABLE_BASIC_AUTH=false`），允许任意来源（`SELKIES_ALLOWED_ORIGINS=*`），开着命令通道（`SELKIES_COMMAND_ENABLED=true`）。见第 10 节。
-
-## 7. 输入链路与 keysync
-
-1. 宿主机输入法组好字。Selkies 网页客户端先把拼音字母逐个发到桌面，再发退格删掉，最后发汉字。
-2. 键盘布局里没有汉字。Selkies 从约 15 个空闲 X 键码里挑一个，临时绑成这个汉字，约 26 ms 后按下。
-3. 应用通过 GTK 输入法上下文把按键翻译成文字。
-
-应用主线程卡顿时，第 3 步会用到过期的键码表，造成错字或丢字。镜像内置的 GTK 输入法模块 **keysync**（`desktop/keysync/im-keysync.c`，`ENV GTK_IM_MODULE=keysync`）会在每次按键时向 X 服务器查询当前的绑定，从而消除错字。卡顿还会让 Chrome 把轮换中的某个键码一直认成 Meta 键，绑在它上面的字每次都丢；keysync 把这类字推迟到键抬起后再提交，测试台里不再丢字。详见 [input-drop.md](input-drop.md)，复现工具在 `tools/input-repro/`。
-
-## 8. 应用层
-
-| 应用 | 安装方式 | 说明 |
-|---|---|---|
-| Claude 桌面版 | 官方 apt 源，构建时校验签名指纹 | 启动参数 `--password-store=gnome-libsecret`，登录令牌存在空密码的 GNOME 钥匙环里（自启动时解锁） |
-| Claude Code | 首次启动时，用官方脚本以普通用户身份装进 `/config/.local` | 装在数据卷里，可以自己更新；桌面图标"Claude Code (Chrome)"会带 `--chrome` 启动 |
-| Google Chrome | 官方 apt 源（arm64 没有官方包时退回 Chromium） | 托管策略强制安装 Claude in Chrome 插件；启动参数 `--password-store=basic` |
-| Claude Duet | Chrome `--app` 方式打开 `https://claude.ai/duet` | 只是一个启动器 |
-
-所有启动器由 `box-launchers` 生成，写在 `/config/.local/share/applications` 和桌面上，系统包升级不会覆盖。Chrome 和 Claude 桌面版都带 `--no-sandbox` 启动，因为 Docker 默认的 seccomp 规则不允许它们自带的沙箱创建 user namespace。见第 10 节。
-
-## 9. 宿主机通道（hostrun，可选）
-
-默认不开启。开启方法见 README 的"可选进阶"一节。
-
-- **建立**：`box-hostrun-setup --host-user <宿主机用户名>` 在容器里生成 SSH 密钥（存在 `/config/.ssh`），用户把公钥加进宿主机的 `~/.ssh/authorized_keys`。再运行一次，`setup-host.sh` 会在宿主机上做这些事：
-  - 安装 tmux；
-  - 在 `~/.zshenv` 里保存交互 shell 的环境快照，让非交互的 SSH 命令拿到和终端一样的 PATH 等变量；
-  - 建好任务日志目录；
-  - 可选：安装一个登录后启动的 LaunchAgent，让任务能读钥匙串。
-- **执行**：`hostrun <命令>` 把容器里的当前目录换算成宿主机路径（按 `/workspace/*`、`/skills` 的对应关系），经 SSH 在宿主机上一个独立的 tmux 服务（`tmux -L vmjobs`）里运行。前台模式跟着输出看；本地中断后，任务在宿主机上继续，可以用 `--ls`、`--attach`、`--kill` 管理。`-d` 在后台运行。
-- **给 Claude 的说明**：同时写入全局 `~/.claude/CLAUDE.md` 和 `claude-vm-hostrun` skill，告诉 Claude 什么时候、怎么用 hostrun。
-- **skill 共享**：宿主机的 skill 库挂在 `/skills`，`hostrun --sync` 把它们链接进 `~/.claude/skills/`。
-
-## 10. 安全模型与已知限制
-
-GoldCage 防的是：Claude 和它打开的网页通过常见途径读到宿主机的硬件、网络和地区特征。它**不是**防御恶意代码的沙箱。下面几处边界需要使用者心里有数：
-
-1. **开启 hostrun 后，容器对宿主机有完整的 shell 权限。** 默认的 SSH 密钥没有 `command=` 或 `restrict` 限制。容器里任何程序（包括 Claude，或被网页攻破的浏览器）都能以你的身份在宿主机上执行任意命令，读到真实硬件、文件和网络信息。另外：
-   - `box-hostrun-setup` 会把宿主机用户名和硬件配置（CPU 型号、核数、内存）写进 Claude 读取的全局 CLAUDE.md；
-   - 共享目录的环境变量（`HOST_*_DIR`）里带着宿主机路径，路径里有用户名。
-
-   需要更强隔离时，可以不开启 hostrun；或者在 `authorized_keys` 里用 `restrict,command="<白名单脚本>"` 限制这把密钥；并把模板 `desktop/root/opt/claude-vm-hostrun/templates/CLAUDE.md.tmpl` 里的 `{{HOST_USER}}`、`{{HOST_SPEC}}` 去掉。
-2. **网页桌面没有登录验证。** 端口只绑定 `127.0.0.1`，局域网连不上，但宿主机上任何程序都能连到 3000 端口，操控桌面并通过命令通道执行命令。宿主机浏览器里打开的网页能不能连过来，取决于浏览器自己的本地网络保护。需要时，可以在 `compose.yaml` 的 `desktop.environment` 里设置 `CUSTOM_USER` / `PASSWORD`，把 `SELKIES_ALLOWED_ORIGINS` 限定为 `http://127.0.0.1:3000`，并设 `SELKIES_COMMAND_ENABLED=false`。
-3. **浏览器沙箱是关着的**（`--no-sandbox`）。网页漏洞可以直接在容器里执行代码，容器里 sudo 又不用密码。要恢复沙箱，需要一个允许 user namespace 的 seccomp 配置。
-4. **中文输入丢字只在测试台里验证过。** keysync 在测试台（Google Chrome）里已经做到 0 丢字，Claude 桌面版（Electron）上的效果要靠日常使用确认，见第 7 节。
-5. **宿主机切换网络时，容器会断网一两分钟。** 插拔网线、换 Wi‑Fi 时，一些代理软件（例如 Karing）会重启自己的代理核心；重启期间，它给容器用的 SOCKS 端口不可用。容器只能走代理（断流保护），所以这段时间完全断网，正在进行的 Claude 请求会失败，需要重发。DNS 乐观缓存能缩短恢复时间，但无法消除这段断网。如果代理软件有"网络变化时重启核心"之类的选项，关掉它最有效。
-6. **底座镜像没有固定版本**（`debian-xfce` 标签会变）。每次构建可能拿到新的 Selkies 和底座，行为可能随之变化。
-7. **不会自动更新。** 启动时不检查镜像，容器里也不自动升级 Claude 桌面版和 Chrome，只有你在桌面点「Update Claude」或运行 `update` 脚本时才升级。这样的升级装在容器层里，重建容器（例如运行 `rebuild`）后会回到镜像里的版本，要再点一次。
-8. **Windows 脚本只管理默认实例**，多开请用命令行。macOS（Apple 芯片）是主要测试平台，Windows 脚本在 Windows 11 上实测过。
-9. **有些特征去不掉。** 容器毕竟是 Docker 里的远程桌面：Docker Desktop 的 `linuxkit` 内核、linuxserver 底座的用户名 `abc` 和 `HOME=/config`、Xvfb 和 Selkies 进程、软件渲染的 WebGL、装着中文字体，这些都看得出来。它们说明的是"这是 Docker 里的远程桌面"，而不能单独指向 GoldCage。另外，项目开源后，镜像里的脚本名（`box-*`、`hostrun`）谁都知道，主动翻文件系统的程序总能认出来。去特征化的目标是：遥测常收集的标识（主机名、machine-id、硬件身份、环境变量、卷名）每台随机、不带项目名，而不是让容器和真机无法区分。
-10. **旧安装的数据卷名还是 `claudebox-home`**，会出现在挂载信息里。想改名需要迁移数据：停止这套 → 新建一个通用名字的卷并把数据复制过去 → 在 env 文件里设置 `DATA_VOLUME` → 启动。`box-check` 会对此报警。
-
-## 11. 启动与运维流程
-
-**容器启动顺序**（linuxserver 的 s6 初始化）：
-1. `05-locale-proxy`：锁定时区和语言；
-2. `10-identity`：生成或恢复 machine-id 和硬件身份（`/config/.identity`），有 DMI 时写入覆盖层；
-3. `30-user-setup`：配置 sudo，首次安装 Claude Code（只在数据卷里还没有时），生成启动器、自启动项和 HiDPI 设置，修正 Chrome 语言；
-4. Selkies 启动 `Xvfb :1` 和 XFCE。XFCE 自启动项负责解锁钥匙环、标记启动器为可信、预占几个特殊键码，以及在屏幕尺寸跟着浏览器窗口变化后让桌面按新尺寸重画（`desktop-resize-watch`）。
-
-启动时不运行 `box-update`，也没有定时升级；升级只由用户触发，见上文第 10 节第 7 条。
-
-**宿主机脚本**（`mac/`、`windows/`）：
-
-| 脚本 | 作用 |
-|---|---|
-| `start` | 已经在运行就直接打开桌面窗口。否则：首次运行时从模板生成 `.env` 和 `sing-box.json`，并询问代理（本机代理只填端口，局域网代理填 `IP:端口`，填完当场测试能否连通）和数据目录 → 必要时启动 Docker Desktop → 有多套时让你选一套或全部 → 补齐主机名和卷名 → 只有本机还没有镜像时才构建（平时不检查更新）→ 检测 DMI → `docker compose up -d` → 打开浏览器 → 第一次成功后在桌面放「GoldCage 金丝笼」图标（双击直接用浏览器的独立窗口打开桌面网页；作者自用时不放） |
-| `new-instance`（仅 Mac） | 新建一套：生成 `instances/<名字>/` 下的 env 和 sing-box 配置（新端口、随机主机名、独立数据卷、可选不同的代理）→ 启动 |
-| `stop` | `docker compose stop`，数据保留；有多套时可以选一套或全部 |
-| `update` | 在容器里运行 `box-update`，升级 Claude 桌面版、Claude Code 和 Chrome |
-| `check` | 在容器里运行 `box-check` |
-| `config` | 重新设置数据目录并重启 |
-| `rebuild` | 更新镜像。Mac：给当前镜像打回滚标签 → 构建 → 停止桌面 → 把数据卷备份到 `~/goldcage-backups/` → 重建 → 自检，失败自动回滚，`--check` 只检查。Windows：拉取最新的底座镜像并重新构建 → 用新镜像重启 |
-
-Mac 脚本都可以在终端里带实例名运行，例如 `mac/start.command work`；`rebuild` 还接受 `--check`。
-
-**数据持久化**：除 `/config` 数据卷和挂载的宿主机目录外，容器里的改动在重建后都会丢失。数据卷设为 `external: true`，`docker compose down -v` 也删不掉它。
-
-## 12. 一机多开
-
-同一份 `compose.yaml` 可以起多套，每套是一个独立的 compose 项目：
-
-| | 默认实例 | 其他实例（例如 `work`） |
-|---|---|---|
-| 配置 | 根目录 `.env`、`proxy/sing-box.json` | `instances/work/.env`、`instances/work/sing-box.json` |
-| compose 项目名 | `goldcage` | `goldcage-work` |
-| 端口 | `DESKTOP_PORT`，默认 3000 | 从 3100 起自动分配 |
-| 数据卷 | `DATA_VOLUME`（旧安装为 `claudebox-home`） | `desktop-work_config` |
-| 主机名、硬件身份、machine-id | 各自随机生成 | 各自随机生成 |
-
-- 镜像是共用的，只构建一次。
-- `instances/` 已被 `.gitignore` 排除。
-- 每套的 sing-box 配置可以指向宿主机上不同的 SOCKS5 端口。
-- DMI 覆盖层（`compose.override.yaml`）对所有实例一起生效。
-- 命令行操作某一套时，带上项目名和 env 文件：`docker compose -p goldcage-work --env-file instances/work/.env up -d`。
+1. `node agentbox.mjs doctor` 检查本机 Docker 引擎、架构、内存和空间。Docker Desktop 首次启动报错时，在电脑上检查其界面。不要重置引擎或清理已有项目。
+2. `node agentbox.mjs list` 显示本机环境。`node agentbox.mjs verify --name default` 检查网关、防火墙、回环端口、桌面会话、应用和代理联网。`box-check` 可在容器终端手动查看更详细的本机资料与公网出口，请勿对外转发。
+3. 构建阶段失败先检查 Docker 的镜像下载网络、软件源和可用空间。端口检查失败请确认客户端已经打开，所选端口兼容两种协议。桌面启动失败则检查代理是否能访问地区查询站点、Claude 和 Google 软件源。先恢复网络，再从原目录重试。
+4. 开发测试用 `node --test tests/student.test.mjs`。测试用临时目录验证配置、并发锁和页面授权，另用 Compose 校验双容器结构。不会创建真实桌面或接管你的工作环境。

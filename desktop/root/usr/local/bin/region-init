@@ -1,0 +1,48 @@
+#!/bin/bash
+set -eo pipefail
+# Resolve the region through the same gateway as the desktop, before s6 captures its environment.
+region() {
+  local url result
+  for url in https://ipwho.is/ https://ipinfo.io/json; do
+    if result=$(curl -q --noproxy '*' --max-time 8 -fsS "$url" | jq -er '
+      [(.country_code // .country), (.timezone | if type=="object" then .id else . end)]
+      | select(.[0]|test("^[A-Z]{2}$")) | select(.[1]|test("^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)+$")) | @tsv'); then
+      printf '%s\n' "$result"; return
+    fi
+  done
+  return 1
+}
+select_region() {
+  local country="$1" zone="$2" loc
+  [[ "$country" =~ ^[A-Z]{2}$ && "$zone" =~ ^(UTC|[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)+)$ && -f /usr/share/zoneinfo/$zone ]] || return 1
+  case "$country" in
+    US|GB|CA|AU|NZ|IE|SG|IN|ZA|PH) loc=en_$country ;;
+    HK|TW|CN) loc=zh_$country ;;
+    JP) loc=ja_JP ;; KR) loc=ko_KR ;; DE|AT|CH) loc=de_$country ;;
+    FR|BE) loc=fr_$country ;; BR|PT) loc=pt_$country ;; MX|ES|AR|CL|CO) loc=es_$country ;;
+    NL) loc=nl_NL ;; IT) loc=it_IT ;; SE) loc=sv_SE ;; FI) loc=fi_FI ;;
+    NO) loc=nb_NO ;; PL) loc=pl_PL ;; DK) loc=da_DK ;; IL) loc=he_IL ;;
+    *) loc=$(awk -v c="_$country.UTF-8" 'index($1,c) && $2=="UTF-8"{sub(/[.].*/,"",$1);print $1;exit}' /usr/share/i18n/SUPPORTED) ;;
+  esac
+  [[ "$loc" =~ ^[a-z]{2,3}_[A-Z]{2}$ && -f /usr/share/i18n/locales/$loc ]] || return 1
+  export TZ="$zone" REGION_TAG="${loc/_/-}" LANGUAGE="$loc:${loc%_*}"
+  if ! LC_ALL=C locale -a | grep -Fix "$loc.utf8" >/dev/null; then
+    localedef -i "$loc" -f UTF-8 "$loc.UTF-8" || return 1
+  fi
+  REGION_LOCALE="$loc.UTF-8"
+}
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  unset http_proxy HTTP_PROXY https_proxy HTTPS_PROXY all_proxy ALL_PROXY
+  # Docker also restarts services without Compose on machine reboot.
+  for _ in {1..45}; do ip link show tun0 >/dev/null 2>&1 && break; sleep 1; done
+  ip link show tun0 >/dev/null || { echo '[region] 网关未就绪'; exit 1; }
+  for _ in 1 2 3; do
+    if pair=$(region) && read -r country zone <<< "$pair" && select_region "$country" "$zone"; then
+      echo "[region] $TZ $REGION_LOCALE"
+      exec env LANG="$REGION_LOCALE" LC_ALL="$REGION_LOCALE" /init "$@"
+    fi
+    sleep 2
+  done
+  echo '[region] 无法确认出口地区或系统不支持该语言，未启动桌面。请检查代理及日志。' >&2
+  exit 1
+fi

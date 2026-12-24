@@ -1,0 +1,12 @@
+* text=auto
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.mjs text eol=lf
+*.yaml text eol=lf
+*.command text eol=lf
+*.sh text eol=lf
+proxy/** text eol=lf
+desktop/root/** text=auto eol=lf
+*.jpg binary
+*.png binary
+*.ico binary

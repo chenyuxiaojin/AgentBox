@@ -6,9 +6,13 @@ QUIET=0; [ "${1:-}" = "--quiet" ] && QUIET=1
 log() { [ "$QUIET" = 1 ] || echo "[update] $*"; }
 
 if [ "$(id -u)" != 0 ]; then exec sudo -E "$0" "$@"; fi
+. /etc/profile.d/99-locale.sh
+if mountpoint -q /workspace/code && [ -f /etc/agentbox-workspace ]; then
+  export BOX_WORKSPACE="$(cat /etc/agentbox-workspace)"
+fi
 
 EXT_ID="fcoeoabgfenejglbffodgkkbkcdhcgfn"
-EXT_POLICY='{"ApplicationLocaleValue":"en-US","ForcedLanguages":["en-US","en"],"SpellcheckLanguage":["en-US"],"SyncTypesListDisabled":["preferences"],"ExtensionInstallForcelist":["fcoeoabgfenejglbffodgkkbkcdhcgfn;https://clients2.google.com/service/update2/crx"]}'
+EXT_POLICY="$(cat /etc/opt/chrome/policies/managed/managed_policies.json)"
 
 # 1) 升级 Claude Desktop、Chrome（以及未来若官方 apt 源新增的 claude-duet 包）
 before_desktop="$(dpkg-query -W -f='${Version}' claude-desktop 2>/dev/null || echo '未安装')"

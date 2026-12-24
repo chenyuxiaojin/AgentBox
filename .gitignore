@@ -1,6 +1,18 @@
 # 本机个人配置与代理端口（开源时请勿提交，使用 .example 模板）
 .env
 .env.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.tar
+*.tgz
+.agentbox/
+.playwright-cli/
+output/
+node_modules/
+*.zip
 proxy/sing-box.json
 compose.override.yaml
 instances/

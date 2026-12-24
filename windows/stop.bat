@@ -1,6 +1,5 @@
 @echo off
-chcp 65001 >nul
-cd /d "%~dp0.."
-docker compose stop
-echo GoldCage 已停止（登录状态和设置会保留）。
-timeout /t 3 >nul
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0startup.ps1" stop %*
+set "rc=%errorlevel%"
+if not "%rc%"=="0" pause
+exit /b %rc%

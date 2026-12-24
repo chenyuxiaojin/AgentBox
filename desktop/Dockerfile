@@ -1,5 +1,5 @@
 # GoldCage 桌面镜像：Debian + XFCE 桌面（Selkies 串流，浏览器访问）
-# 预装：Claude 桌面版（官方 apt 源）、Google Chrome（arm64 无官方包时退回 Chromium）、
+# 预装：Claude 桌面版（官方 apt 源）、Google Chrome、
 #       中文字体、fcitx5（已安装，默认不启动）、gnome-keyring（保存 Claude 登录状态）、ssh 客户端、keysync 输入法模块
 ARG BASE_IMAGE=lscr.io/linuxserver/webtop:debian-xfce
 
@@ -44,7 +44,7 @@ RUN set -eux; \
         fcitx5-frontend-qt5 fcitx5-config-qt im-config \
         gnome-keyring libsecret-1-0 libsecret-tools dbus-x11 xfce4-terminal; \
     \
-    # --- 固定时区、地区与语言为美国洛杉矶 (America/Los_Angeles / en_US.UTF-8) ---
+    # 构建期默认语言，运行前按网关出口重新生成。
     ln -snf /usr/share/zoneinfo/America/Los_Angeles /etc/localtime; \
     echo "America/Los_Angeles" > /etc/timezone; \
     sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen; \
@@ -70,8 +70,7 @@ RUN set -eux; \
     retry apt-get update; \
     # 不装推荐包：Cowork 需要的 QEMU/KVM 在容器里用不了
     retry env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends claude-desktop; \
-    retry env DEBIAN_FRONTEND=noninteractive apt-get install -y google-chrome-stable \
-        || retry env DEBIAN_FRONTEND=noninteractive apt-get install -y chromium; \
+    retry env DEBIAN_FRONTEND=noninteractive apt-get install -y google-chrome-stable; \
     \
     # 固定、与真机无关的 machine-id
     echo "c1a0deb0c1a0deb0c1a0deb0c1a0deb0" > /etc/machine-id; \
@@ -90,6 +89,9 @@ RUN set -eux; \
 
 # 桌面会话入口：底座原来的 startwm.sh 改名保留，由本仓库的 startwm.sh 先清理环境变量再调用它
 RUN test -f /defaults/startwm.sh && mv /defaults/startwm.sh /defaults/startwm.base.sh
+
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    nodejs git build-essential python3-venv && node --version && npm --version && rm -rf /var/lib/apt/lists/*
 
 COPY root/ /
 RUN find /custom-cont-init.d /usr/local/bin /defaults/startwm.sh -type f \

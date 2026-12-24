@@ -2,6 +2,7 @@
 # 用户环境：sudo、Claude Code（原生安装，可自动更新）、启动器、输入法、钥匙环自动解锁
 U=abc
 H=/config
+install -d -o "$U" -g "$U" "$H/projects"
 
 # 1) sudo 免密码（容器没有 SYS_ADMIN，sudo 也卸不掉伪造的机器信息），保留代理和时区语言变量
 rm -f /etc/sudoers.d/claudebox   # 旧版本的文件名
@@ -14,7 +15,7 @@ chmod 440 /etc/sudoers.d/90-nopasswd
 # 2) Claude Code 命令行版：以普通用户装进 /config/.local（持久卷），这样它能自己后台更新
 if [ ! -x "$H/.local/bin/claude" ]; then
   echo "[init] 安装 Claude Code..."
-  s6-setuidgid "$U" env HOME="$H" bash -c 'curl -fsSL https://claude.ai/install.sh | bash' \
+  s6-setuidgid "$U" env HOME="$H" bash -o pipefail -c 'curl -qfsSL --retry 2 --max-time 60 https://claude.ai/install.sh | bash' \
     || echo "[init] Claude Code 安装失败，下次启动会重试" >&2
 fi
 grep -q '.local/bin' "$H/.bashrc" 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$H/.bashrc"
@@ -81,11 +82,11 @@ if [ -f "$XFWM4" ]; then
   sed -i -E "s|(name=\"theme\" type=\"string\" value=)\"[^\"]+\"|\1\"${WM_THEME}\"|" "$XFWM4"
 fi
 
-# 5b) 锁定 Chrome Accept-Language 为 en-US,en，清除账号同步带进来的 zh-CN 语言项
+# 5b) 使用本次启动的地区语言
 CHROME_PREFS="$H/.config/google-chrome/Default/Preferences"
 if [ -f "$CHROME_PREFS" ] && command -v jq >/dev/null 2>&1; then
   tmp_prefs="$(mktemp)"
-  if jq '.intl.accept_languages = "en-US,en" | .intl.selected_languages = "en-US,en" | .spellcheck.dictionaries = ["en-US"] | del(.account_values.intl, .account_values.translate_recent_target, .account_values.translate_recent_targets, .translate_blocked_languages, .translate_recent_target)' "$CHROME_PREFS" > "$tmp_prefs" 2>/dev/null; then
+  if jq --arg tag "$REGION_TAG" --arg langs "$REGION_TAG,${REGION_TAG%-*}" '.intl.accept_languages = $langs | .intl.selected_languages = $langs | .spellcheck.dictionaries = [$tag] | del(.account_values.intl, .account_values.translate_recent_target, .account_values.translate_recent_targets, .translate_blocked_languages, .translate_recent_target)' "$CHROME_PREFS" > "$tmp_prefs" 2>/dev/null; then
     mv "$tmp_prefs" "$CHROME_PREFS"
   else
     rm -f "$tmp_prefs"

@@ -15,6 +15,8 @@
 3. **自动进入桌面。** 安装程序通过代理检测后构建桌面，按出口所在地区选择语言和时区。等图形界面、联网及应用都检查通过，浏览器会打开这套桌面。
 4. **在新桌面里登录。** 桌面上有 Claude Desktop、Claude Code (Chrome)、Google Chrome、Claude Duet 网页入口和 Update Claude。Chrome 首次打开会自动下载 Claude in Chrome。请在里面登录自己的账号。
 
+首次打开 Claude Desktop 时，可能会看到 **Choose password for new keyring**。这是新桌面用来保管登录信息的钥匙环。请自己设置一个独立密码，在 Password 和 Confirm 两栏输入相同内容后点 Continue。以后提示解锁时使用这个密码。不要填写电脑开机密码，也不要把任何密码交给 AI。
+
 以后双击电脑桌面的 **AgentBox Student**。日常沿用同一个环境，文件、登录资料和配置保存在本机。按需给另一个账号新建环境，原来的仍保留。不会因为网络错误或登录问题自动换号、重置或删除。
 
 ## 想自己安装

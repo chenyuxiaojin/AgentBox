@@ -94,6 +94,7 @@ async function main() {
     console.log('Claude Desktop', result.desktop, '·', result.code, '·', result.chrome)
     console.log('Claude in Chrome', result.extension || '已配置自动安装，首次打开 Chrome 后检查')
     console.log('本机桌面', result.url)
+    if (!saved) console.log('首次打开 Claude 时若提示 Choose password for new keyring，请在新桌面内自行设置并记住独立的钥匙环密码，勿发给 AI。')
   }
 }
 

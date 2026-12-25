@@ -1,0 +1,97 @@
+# Based on GoldCage by jidouqie. The installer supplies a separate project per environment.
+name: agentbox-student
+x-build-proxy: &proxy
+  HTTP_PROXY: ${PROXY_URL:?use the student installer}
+  HTTPS_PROXY: ${PROXY_URL}
+  http_proxy: ${PROXY_URL}
+  https_proxy: ${PROXY_URL}
+  NO_PROXY: localhost,127.0.0.1,::1
+  no_proxy: localhost,127.0.0.1,::1
+
+services:
+  net:
+    labels:
+      io.agentbox.owner: ${DATA_VOLUME:?}
+    image: agentbox-student-gateway:${NET_TAG:?}
+    build:
+      context: ./proxy
+      args: *proxy
+    hostname: ${BOX_HOSTNAME:?}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    cap_add: [NET_ADMIN]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      PROXY_IP: ${PROXY_IP:-}
+      PROXY_PORT: ${PROXY_PORT:?}
+      HOSTRUN: ${HOSTRUN:-0}
+    volumes:
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+    ports:
+      - "127.0.0.1:${DESKTOP_PORT:?}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "ip link show tun0 && iptables -C OUTPUT -o tun0 -j ACCEPT"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  desktop:
+    labels:
+      io.agentbox.owner: ${DATA_VOLUME:?}
+    image: agentbox-student-desktop:${DESK_TAG:?}
+    build:
+      context: ./desktop
+      args: *proxy
+    entrypoint: ["/usr/local/bin/region-init"]
+    network_mode: "service:net"
+    depends_on:
+      net:
+        condition: service_healthy
+        restart: true
+    cap_drop: [NET_RAW, NET_ADMIN]
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      BOX_WORKSPACE: ${CODE_DIR:+/workspace/code}
+      SELKIES_USE_CSS_SCALING: "false"
+      SELKIES_SCALING_DPI: "96"
+      GDK_SCALE: ${BOX_SCALE:-2}
+      QT_SCALE_FACTOR: ${BOX_SCALE:-2}
+      SELKIES_USE_BROWSER_CURSORS: "true"
+      SELKIES_ENCODER: "h264enc,jpeg"
+      SELKIES_VIDEO_CRF: "20,5-50"
+      SELKIES_VIDEO_PAINTOVER_CRF: "12,5-50"
+      SELKIES_VIDEO_FULLCOLOR: "true"
+      SELKIES_JPEG_QUALITY: "92,1-100"
+      SELKIES_PAINTOVER_JPEG_QUALITY: "100,1-100"
+      SELKIES_CPU_ENCODE_THREADING: "true"
+      SELKIES_FRAMERATE: "60,8-120"
+      SELKIES_MAC_CMD_AS_CTRL: "true"
+      TITLE: ${UI_TITLE:-Desktop}
+    shm_size: "2gb"
+    volumes:
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+      - ${DATA_DIR:-data}:/config
+      - ${SKILLS_DIR:-scratch-skills}:/skills
+      - ${DESKTOP_DIR:-scratch-desktop}:/workspace/Desktop
+      - ${DOWNLOADS_DIR:-scratch-downloads}:/workspace/Downloads
+      - ${CODE_DIR:-scratch-code}:/workspace/code
+    mem_limit: ${MEM_LIMIT:-6g}
+    healthcheck:
+      test: ["CMD-SHELL", "ip link show tun0 && curl -qfsS --noproxy '*' -o /dev/null http://127.0.0.1:3000/ && pgrep -x xfce4-session"]
+      start_period: 18m
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  data:
+    name: ${DATA_VOLUME:?}
+    external: true
+  scratch-skills:
+  scratch-desktop:
+  scratch-downloads:
+  scratch-code:

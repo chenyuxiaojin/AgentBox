@@ -75,6 +75,7 @@ services:
       TITLE: ${UI_TITLE:-AgentBox}
       # 仅传目录别名，Mac 路径由 Compose 在本机解析。
       AGENTBOX_MAC_FOLDERS: ${AGENTBOX_MAC_FOLDERS:-}
+      BOX_WORKSPACE: ${CODE_DIR:+/workspace/code}
       # 硬件身份（DMI）、machine-id 不再通过环境变量传入：由 10-identity 首次启动时随机生成，存在数据卷里
     # 不使用 privileged，不挂 docker.sock，不直通任何设备；
     # 默认能力集里没有 SYS_ADMIN / NET_ADMIN。

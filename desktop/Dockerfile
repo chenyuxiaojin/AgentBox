@@ -91,7 +91,17 @@ RUN set -eux; \
 # 桌面会话入口：底座原来的 startwm.sh 改名保留，由本仓库的 startwm.sh 先清理环境变量再调用它
 RUN test -f /defaults/startwm.sh && mv /defaults/startwm.sh /defaults/startwm.base.sh
 
+# Some mixed ports reject plain HTTP. Keep package and repository signature checks enabled.
+RUN set -eu; \
+    sed -i -E '/^deb-src /d; s#http://(deb|security)\.debian\.org/#https://\1.debian.org/#g' /etc/apt/sources.list; \
+    apt-get -o Acquire::Retries=5 update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    nodejs git build-essential python3-venv \
+    arc-theme elementary-xfce-icon-theme xfce4-whiskermenu-plugin fonts-jetbrains-mono librsvg2-bin \
+    && node --version && npm --version && rm -rf /var/lib/apt/lists/*
+
 COPY root/ /
+RUN HOME=/root node /opt/agentbox/desktop/frames.mjs && chmod -R a+rX /opt/agentbox/desktop && \
+    (test ! -d /config/.cache || s6-setuidgid abc test -w /config/.cache)
 # Chrome 和 Chromium 使用同一份初始策略，运行时各自写入出口地区语言。
 COPY root/etc/opt/chrome/policies/managed/managed_policies.json /etc/chromium/policies/managed/
 RUN find /custom-cont-init.d /usr/local/bin /defaults/startwm.sh -type f \

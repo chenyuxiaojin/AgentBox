@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AgentBox Claude</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/window.css">
+  <script src="/window.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-gear" viewBox="0 0 24 24"><path d="M9.5 4 10 2h4l.5 2 2.5 1.5 2-.6 2 3.5-1.5 1.5v4.2l1.5 1.5-2 3.5-2-.6-2.5 1.5-.5 2h-4l-.5-2L7 18.5l-2 .6-2-3.5 1.5-1.5V9.9L3 8.4l2-3.5 2 .6Z"/><circle cx="12" cy="12" r="3.3"/></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 7V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm0 3h18"/></symbol>
+    <symbol id="icon-terminal" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5v5.3c0 5.6 4.5 9.4 8.5 11.2 4-1.8 8.5-5.6 8.5-11.2V5.5ZM8 12l3 3 5-6"/></symbol>
+    <symbol id="icon-memory" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+    <symbol id="icon-care" viewBox="0 0 24 24"><path d="M4 17a9 9 0 1 1 16 0M4 13h4l2-4 4 8 2-4h4M8 21h8"/></symbol>
+    <symbol id="icon-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+  </svg>
+  <header>
+    <div class="brand"><img src="/mark.svg" alt="" width="27" height="27"><b>AgentBox</b><span id="name">Claude 桌面</span></div>
+    <nav>
+      <button id="full" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+      <button id="toggle" aria-controls="drawer" aria-expanded="false" disabled><svg><use href="#icon-gear"/></svg>设置</button>
+    </nav>
+  </header>
+  <main>
+    <div id="empty" role="status"><img src="/mark.svg" width="48" height="48" alt=""><p id="splash">正在连接你的桌面…</p></div>
+    <template id="frame"><iframe id="screen" title="Claude 隔离桌面" referrerpolicy="no-referrer"
+      allow="fullscreen; clipboard-read; clipboard-write; autoplay; microphone; gamepad; display-capture"
+      sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads allow-forms allow-modals allow-popups"></iframe></template>
+    <button id="shade" hidden tabindex="-1" aria-label="返回桌面"></button>
+  </main>
+  <aside id="drawer" aria-labelledby="title" hidden>
+    <div class="head"><h1 id="title">桌面设置</h1><button class="icon" id="close" aria-label="关闭设置"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <div id="options" hidden>
+      <h2>本机权限</h2>
+      <section>
+        <details id="files">
+          <summary><svg><use href="#icon-folder"/></svg><span>文件夹共享</span><small id="fileState"></small></summary>
+          <div class="body">
+            <p id="fileGuide">勾选后，桌面应用可读写这些文件夹。修改或删除会同步到本机。</p>
+            <div id="choices"></div>
+            <p id="filePath" hidden>在 Claude 的文件选择器中打开 /workspace，选择对应文件夹。</p>
+            <button id="share" class="apply">保存共享设置</button>
+          </div>
+        </details>
+        <details id="host">
+          <summary><svg><use href="#icon-terminal"/></svg><span>本机执行 <em>hostrun</em></span><small id="hostState"></small></summary>
+          <div class="body">
+            <p id="hostHelp">允许桌面程序以你的身份在 Mac 上执行任意命令，使用 Mac 网络，访问共享目录之外的文件。只需选择文件时，开启上面的文件夹共享即可。</p>
+            <p id="hostHint">需自行准备 Mac 远程登录、tmux 和 jq。开启时还需在 Mac 上确认。</p>
+            <button id="hostApply" class="apply"></button>
+          </div>
+        </details>
+      </section>
+      <h2>桌面环境</h2>
+      <section>
+        <details id="network">
+          <summary><svg><use href="#icon-shield"/></svg><span>网络线路</span><small id="security"></small></summary>
+          <div class="body">
+            <p id="route"></p><p id="networkHint"></p>
+            <div id="networkEdit">
+              <label for="newPort">本机混合端口</label>
+              <div class="row"><input type="text" id="newPort" autocomplete="off" inputmode="numeric" maxlength="5" placeholder="填写新端口"><button id="replace">检测并切换</button></div>
+            </div>
+          </div>
+        </details>
+        <details id="limits">
+          <summary><svg><use href="#icon-memory"/></svg><span>桌面内存上限</span><small id="memState"></small></summary>
+          <div class="body"><p>仅调整这台虚拟桌面。多数场景建议使用 4 GB。</p>
+            <div class="row"><select id="gb" aria-label="内存上限"><option value="2">2 GB</option><option value="4">4 GB</option><option value="6">6 GB</option><option value="8">8 GB</option></select>
+            <button id="memory">应用</button></div>
+          </div>
+        </details>
+      </section>
+      <h2>维护</h2>
+      <section>
+        <details id="support">
+          <summary><svg><use href="#icon-care"/></svg><span>检查、更新与修复</span></summary>
+          <div class="body">
+            <p>只在点击时检查桌面和网络。备份含有登录资料，请保存在本机。</p>
+            <div class="tools"><button id="check">检查连接</button><button id="update">更新应用</button><button id="backup">备份数据</button><button id="repair">修复桌面</button></div>
+          </div>
+        </details>
+        <button id="advanced"><svg><use href="#icon-monitor"/></svg><span>多桌面管理台</span><small>打开 ↗</small></button>
+      </section>
+      <p class="bottom">设置仅用于当前桌面。按 Esc 返回。</p>
+    </div>
+  </aside>
+  <dialog id="confirm" aria-labelledby="prompt"><h3 id="prompt"></h3><p id="detail"></p>
+    <form method="dialog"><button value="cancel" autofocus>取消</button><button value="ok" class="apply" id="confirmOk">确认</button></form>
+  </dialog>
+</body>
+</html>

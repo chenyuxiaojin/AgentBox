@@ -25,4 +25,9 @@ if [[ ! -d /Applications/Docker.app && ! -d "$HOME/Applications/Docker.app" ]]; 
   brew install --cask docker-desktop
 fi
 command -v docker >/dev/null || fail "未找到 Docker Desktop 的命令行工具，请检查安装结果。"
+# Preserve existing student installations and their separately owned volumes.
+if compgen -G '.agentbox/*.json' >/dev/null; then
+  [[ ! -f .env ]] || fail "检测到两套配置，请分别从原安装目录打开，未改动任何数据。"
+  exec node agentbox.mjs install "$@"
+fi
 exec node manager/app.mjs install "$@"

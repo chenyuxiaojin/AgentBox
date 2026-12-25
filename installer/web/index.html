@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>配置 Claude 桌面 · AgentBox</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/setup.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/mark.svg" alt="" width="34" height="34">
+    <b>AgentBox</b><span class="tag">本机安装</span>
+  </header>
+  <section id="setup" hidden>
+    <p class="eyebrow" id="kicker">首次使用</p>
+    <h1 id="title">连接你的桌面网络</h1>
+    <p id="explanation">安装完成后会自动进入 Claude 桌面。以后双击桌面上的 AgentBox Claude，点右上角「设置」就能管理共享和网络。</p>
+    <form id="form" autocomplete="off">
+      <fieldset>
+        <legend>你的代理准备好了吗？</legend>
+        <label><input type="radio" name="mode" value="ready" checked>已有混合端口</label>
+        <label><input type="radio" name="mode" value="client">有订阅，没配置</label>
+        <label><input type="radio" name="mode" value="help">还没有代理</label>
+      </fieldset>
+      <aside hidden id="instructions">
+        <p hidden id="provider">优先向学校或机构申请授权的代理服务。自行选择时，确认它能提供稳定出口和全量转发，避免使用来源不明的免费节点。下方的客户端本身不提供网络服务。</p>
+        <ol>
+          <li>安装 <a href="https://github.com/clash-verge-rev/clash-verge-rev/releases" target="_blank" rel="noopener noreferrer">Clash Verge Rev ↗</a>，或使用已有的代理客户端。</li>
+          <li>仅在客户端里导入自己的订阅，选择可用线路。请给桌面使用全量代理出口，关闭该出口的直连回退。</li>
+          <li>在客户端设置里找到「混合端口 / Mixed Port」，将数字填到下方。无需开启系统代理或向整个局域网开放端口。</li>
+        </ol>
+      </aside>
+      <label for="proxy">混合端口 <small>同时支持 HTTP 和 SOCKS5</small></label>
+      <input id="proxy" required inputmode="numeric" maxlength="21" placeholder="例如 7890" aria-describedby="help" spellcheck="false" autocomplete="off">
+      <p id="help">只填端口。不要向 AI 或本页面提供订阅、密码或登录信息。</p>
+      <p id="error" role="alert" hidden></p>
+      <button type="submit" id="submit">检测并启动桌面 <span aria-hidden="true">→</span></button>
+    </form>
+  </section>
+  <section id="progress" hidden>
+    <p class="eyebrow">正在安装</p>
+    <h1>准备你的 Claude 桌面</h1>
+    <p role="status" id="message"></p>
+    <ol id="steps">
+      <li>检查本机 Docker</li>
+      <li>验证混合端口</li>
+      <li>准备桌面应用</li>
+      <li>启动网关和图形桌面</li>
+      <li>验证应用和网络</li>
+    </ol>
+    <p>首次安装需要下载多个应用，请保持代理和安装终端运行。</p>
+  </section>
+  <section id="complete" hidden>
+    <p class="eyebrow">检查通过</p>
+    <h1>桌面已就绪</h1>
+    <p id="result"></p>
+    <a class="open" id="enter">进入桌面 →</a>
+  </section>
+  <p id="offline" role="alert" hidden>此安装页已过期或连接中断。请检查安装终端，再重新打开启动程序。</p>
+  <footer>只配置这台独立桌面 · 不改电脑系统代理</footer>
+</main>
+</body>
+</html>

@@ -69,7 +69,13 @@ async function serve() {
       job = { busy: true, message: "正在处理…", error: false };
       send(202, job);
       try {
-        const message = await action(data, progress => { job.message = progress; });
+        let message;
+        if (data.op === "window") {
+          await openDesktop(await verifyDesktop(data.name), data.name);
+          message = "已打开桌面，右上角可进入设置。";
+        } else {
+          message = await action(data, progress => { job.message = progress; });
+        }
         job = { busy: false, message, error: false };
       } catch (e) {
         const message = e.message.startsWith("Command failed")
@@ -91,7 +97,14 @@ try {
   else if (mode === "desktop") {
     await wakeDocker();
     await action({ op: "start", name: "default", wait: true });
-    console.log("已就绪", await openDesktop(await verifyDesktop()));
+    await openDesktop(await verifyDesktop());
+    console.log("已就绪");
+  } else if (mode === "window") {
+    const name = args[0] || "default";
+    await openDesktop(await verifyDesktop(name), name);
+  } else if (mode === "repair") {
+    const { maintain } = await import("./maintenance.mjs");
+    console.log((await maintain(args[0] || "default", { op: "repair" })).message);
   } else if (mode === "shortcut") {
     if (args.length && (args.length !== 1 || args[0] !== "--if-needed"))
       throw Error("用法：node manager/app.mjs shortcut");
@@ -133,6 +146,14 @@ try {
     const request = { op: mode, name: options["--name"] || "default", addr: options["--proxy"] };
     if (mode === "install") {
       await wakeDocker();
+      if (!request.addr && request.name === "default" && !fs.existsSync(".env") &&
+          !fs.existsSync(".manager/proxies.json")) {
+        const { wizard } = await import("../installer/wizard.mjs");
+        const { installMac } = await import("./setup.mjs");
+        await wizard({ name: request.name, noOpen: process.env.NO_BROWSER === "1" }, installMac);
+        console.log("安装完成。以后双击「AgentBox Claude」，右上角可打开设置。");
+        process.exit(0);
+      }
       const { message, port } = await install(request, console.log);
       console.log(message);
       if (request.name === "default") {

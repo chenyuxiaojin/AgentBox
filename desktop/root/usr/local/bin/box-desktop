@@ -1,0 +1,51 @@
+#!/bin/bash
+# 在用户的 XFCE 会话内运行。样式只初始化一次，之后允许自己修改。
+set -e
+prop() { xfconf-query -c "$1" -p "$2" -n -t "$3" -s "$4"; }
+current() { xfconf-query -c "$1" -p "$2" 2>/dev/null || :; }
+
+scale=1
+[[ ${GDK_SCALE:-1} == 2 ]] && scale=2
+prop xsettings /Gdk/WindowScalingFactor int "$scale"
+prop xsettings /Gtk/CursorThemeSize int "$((24 * scale))"
+case "$(current xfwm4 /general/theme)" in
+  ''|Default|Default-xhdpi|AgentBox-1|AgentBox-2) prop xfwm4 /general/theme string "AgentBox-$scale" ;;
+esac
+
+marker="$HOME/.config/agentbox-nightshift-v1"
+[[ ! -e "$marker" ]] || exit 0
+box-wallpaper
+case "$(current xsettings /Net/ThemeName)" in
+  ''|Greybird-dark) prop xsettings /Net/ThemeName string Arc-Dark ;;
+esac
+prop xsettings /Gtk/FontName string 'Noto Sans CJK SC 10'
+prop xsettings /Gtk/DecorationLayout string 'menu:minimize,maximize,close'
+prop xsettings /Xft/Antialias int 1
+prop xsettings /Xft/Hinting int 1
+prop xfwm4 /general/placement_ratio int 100
+prop xfwm4 /general/button_layout string 'O|HMC'
+prop xfwm4 /general/title_font string 'Noto Sans CJK SC Medium 10'
+prop xfwm4 /general/show_dock_shadow bool false
+case "$(current xfwm4 /general/workspace_count)" in
+  ''|1|4) prop xfwm4 /general/workspace_count int 2 ;;
+esac
+if [[ $(current xfce4-panel /plugins/plugin-1) == whiskermenu ]]; then
+  for group in default custom; do
+    key="/commands/$group/<Alt>F1"
+    if [[ $(current xfce4-keyboard-shortcuts "$key") == xfce4-popup-applicationsmenu ]]; then
+      prop xfce4-keyboard-shortcuts "$key" string xfce4-popup-whiskermenu
+    fi
+  done
+fi
+prop xfce4-desktop /desktop-icons/icon-size uint 40
+prop xfce4-desktop /desktop-icons/font-size double 9.5
+prop xfce4-desktop /desktop-icons/use-custom-font-size bool true
+prop xfce4-desktop /desktop-icons/file-icons/show-removable bool false
+prop xfce4-terminal /font-name string 'JetBrains Mono 11'
+prop xfce4-terminal /font-use-system bool false
+prop xfce4-terminal /color-background string '#181920'
+prop xfce4-terminal /color-foreground string '#f0f4fb'
+prop xfce4-terminal /color-cursor string '#f6ad75'
+prop xfce4-terminal /misc-menubar-default bool false
+prop xfce4-terminal /scrolling-lines uint 20000
+touch "$marker"

@@ -30,12 +30,16 @@ const launcher = () => path.join(os.homedir(), "Desktop", appName);
 // A Finder click can happen immediately after a reboot. Refuse remote contexts
 // before waking Docker. Never switch contexts or change login items.
 export async function wakeDocker() {
-  const cli = async (...args) => (await run("docker", args, { timeout: 5000 })).stdout.trim();
+  const cli = async (...args) =>
+    (await run("docker", args, { timeout: args[0] === "info" ? 5000 : 12000 })).stdout.trim();
   if (process.env.DOCKER_HOST && !process.env.DOCKER_HOST.startsWith("unix://"))
     fail("请使用本机 Docker Desktop");
   let endpoint;
   try { endpoint = await cli("context", "inspect", "--format", "{{.Endpoints.docker.Host}}"); }
-  catch { fail("没有找到本机 Docker，请先完成 Docker Desktop 安装"); }
+  catch (err) {
+    if (err.code === "ENOENT") fail("没有找到本机 Docker，请先完成 Docker Desktop 安装");
+    fail("暂时无法确认本机 Docker 连接，请等待 Docker Desktop 就绪后再试。");
+  }
   if (!endpoint.startsWith("unix://")) fail("请使用本机 Docker Desktop");
   const up = () => cli("info", "--format", "{{.ServerVersion}}").then(() => true, () => false);
   if (!(await up())) {
@@ -125,16 +129,17 @@ export async function installShortcut({ automatic = false } = {}) {
   }
 }
 
-export async function openDesktop(port) {
+export async function openDesktop(port, name = "default") {
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail("桌面端口无效");
-  const url = "http://127.0.0.1:" + port + "/";
-  if (process.env.NO_BROWSER === "1") return url;
+  if (process.env.NO_BROWSER === "1") return;
+  const { windowLink } = await import("./launch.mjs");
+  const url = await windowLink("mac", name, port);
   const chrome = ["/Applications", path.join(os.homedir(), "Applications")]
     .map(base => path.join(base, "Google Chrome.app")).find(item => fs.existsSync(item));
   if (chrome) {
-    try { await run("open", ["-na", chrome, "--args", "--app=" + url]); return url; }
+    try { await run("open", ["-na", chrome, "--args", "--app=" + url]); return; }
     catch {} // A default browser can also open the local desktop.
   }
-  await run("open", [url]);
-  return url;
+  try { await run("open", [url]); }
+  catch { fail("桌面已启动，浏览器打开失败，请重新双击桌面图标。"); }
 }

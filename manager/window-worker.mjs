@@ -1,0 +1,10 @@
+import { windowServer } from "./window.mjs";
+import { createAdapter } from "./settings.mjs";
+process.umask(0o077);
+const [kind, name, port] = process.argv.slice(2);
+if (!process.send) throw Error("请从 AgentBox 桌面启动。");
+const adapter = await createAdapter(kind, name);
+if ((await adapter.verify()) !== Number(port)) throw Error("原始桌面已变化。");
+const win = await windowServer(adapter);
+process.send(win.url);
+process.once("SIGTERM", win.close);

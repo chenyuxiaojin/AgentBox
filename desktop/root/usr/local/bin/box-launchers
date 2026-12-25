@@ -2,6 +2,11 @@
 # 生成用户级启动器：给 Chrome / Claude 桌面版加 --no-sandbox，并放一个"Claude Code"终端入口。
 # 写在 /config/.local/share/applications，优先级高于系统文件，软件升级不会覆盖。
 H=/config
+# 面板会缓存启动器。每次点击都重新读取本次启动指定的项目目录。
+if [[ ${1:-} == --projects ]]; then
+  exec thunar "$(cat /etc/agentbox-workspace)"
+fi
+[ -n "${REGION_TAG:-}" ] || . /etc/profile.d/99-locale.sh
 APPS="$H/.local/share/applications"
 # 全流量已由 sing-box TUN 透明代理接管，不传明文 --proxy-server；仅保留沙箱、地区语言、HiDPI 与防 WebRTC 泄漏参数
 SCALE="${GDK_SCALE:-$(cat /run/s6/container_environment/GDK_SCALE 2>/dev/null || echo 2)}"
@@ -39,16 +44,18 @@ for f in /usr/share/applications/*[Cc]laude*.desktop \
   [ "$base" = "com.google.Chrome.desktop" ] || cp "$APPS/$base" "$H/Desktop/"
 done
 
-cat > "$APPS/claude-code.desktop" <<'EOF'
+cat > "$APPS/claude-code.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Claude Code (Chrome)
-Exec=xfce4-terminal --working-directory=/workspace/code -e "bash -lc '/config/.local/bin/claude --chrome; exec bash'"
-Icon=utilities-terminal
+Name=Claude Code
+Comment=Claude Code with Chrome
+Exec=xfce4-terminal --working-directory=${BOX_WORKSPACE:-/config/projects} -e "bash -lc '/config/.local/bin/claude --chrome; exec bash'"
+Icon=org.xfce.terminal
 Terminal=false
 Categories=Development;
 EOF
 cp "$APPS/claude-code.desktop" "$H/Desktop/"
+cp /usr/local/share/applications/agentbox-work.desktop "$H/Desktop/"
 
 BROWSER_BIN="/usr/bin/google-chrome-stable"
 [ -x "$BROWSER_BIN" ] || BROWSER_BIN="/usr/bin/chromium"
@@ -84,11 +91,9 @@ if ! command -v google-chrome-stable >/dev/null && command -v chromium >/dev/nul
 fi
 
 chmod +x "$H/Desktop/"*.desktop 2>/dev/null || true
-# 清理旧的桌面图标坐标缓存，让 XFCE 自动按整齐顺序重新排列桌面图标
-rm -f "$H/.config/xfce4/desktop"/icons.screen*.yaml "$H/.config/xfce4/desktop"/icons.screen*.rc 2>/dev/null || true
 chown -R 1000:1000 "$H/.local" "$H/Desktop" "$H/.config" 2>/dev/null || true
 
-# 若桌面会话已启动，立即把所有 .desktop 标记为 XFCE 信任启动器并刷新桌面图标排序
+# 会话已启动时刷新启动器，保留用户排好的图标。
 if command -v gio >/dev/null 2>&1; then
   su -s /bin/bash abc -c '
     pid="$(pgrep -n xfce4-session 2>/dev/null || true)"
@@ -100,9 +105,6 @@ if command -v gio >/dev/null 2>&1; then
       sum="$(sha256sum "$f" | awk "{print \$1}")"
       gio set -t string "$f" metadata::xfce-exe-checksum "$sum" 2>/dev/null || true
     done
-    xfdesktop --quit >/dev/null 2>&1 || true
-    sleep 1
-    rm -f /config/.config/xfce4/desktop/icons.screen*.yaml /config/.config/xfce4/desktop/icons.screen*.rc 2>/dev/null || true
-    nohup xfdesktop >/dev/null 2>&1 </dev/null &
+    xfdesktop --reload >/dev/null 2>&1 || true
   ' || true
 fi

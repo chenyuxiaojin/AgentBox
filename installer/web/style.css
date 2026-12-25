@@ -1,0 +1,42 @@
+* { box-sizing: border-box }
+:root { font: 16px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; color: #1e302f; background: #f4f7f6; --accent: #176751 }
+body { margin: 0; min-height: 100svh; padding: clamp(22px,6vh,82px) 18px; display: grid; place-items: center }
+main { width: min(100%, 604px); min-width: 0 }
+header { display: flex; align-items: center; gap: 10px; margin: 0 4px 20px; font-size: 22px; letter-spacing: -.6px }
+.tag { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: #4a5851 }
+.tag::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 100%; background: #367358 }
+section { border: 1px solid #dbe4e1; background: #ffffff; box-shadow: 0 8px 30px #15392c0a; padding: clamp(22px,5vw,38px); border-radius: 22px }
+h1 { font-size: clamp(25px,5vw,32px); line-height: 1.3; margin: 4px 0 10px; letter-spacing: -.04em }
+p { color: #536761; margin: 0; font-size: 15px }
+.eyebrow { font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: .08em }
+fieldset { border: 0; min-width: 0; margin: 28px 0 22px; padding: 0; display: flex; gap: 8px }
+legend, label[for] { display: block; padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600 }
+small { font-size: 13px; color: #536962; margin-left: 6px; font-weight: 400 }
+fieldset label { flex: 1; display: flex; gap: 6px; min-height: 45px; padding: 9px 6px; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; border: 1px solid #d9e2df; border-radius: 10px }
+fieldset label:has(:checked) { color: #105342; background: #eaf7f1; border-color: #2b876c }
+input[type=radio] { margin: 0; accent-color: var(--accent); width: 15px; height: 15px; flex-shrink: 0 }
+#proxy { width: 100%; color: inherit; background: #fff; font: 18px/1.4 ui-monospace,monospace; border: 1px solid #bdcdc7; border-radius: 10px; padding: 12px 15px }
+:focus-visible { outline: 3px solid #4cb796; outline-offset: 3px }
+#help,footer { font-size: 13px; margin-top: 8px; color: #536962 }
+footer { text-align: center; margin-top: 20px }
+[role=alert] { font-size: 14px; background: #fef0eb; color: #9d321f; margin-top: 15px; border-radius: 8px; padding: 10px 14px }
+button,.open { color: #fff; border: none; cursor: pointer; display: block; text-align: center; background: #176751; line-height: 1.4; font-family: inherit; font-size: 16px; font-weight: 600; border-radius: 11px; width: 100%; margin-top: 24px; padding: 15px; text-decoration: none }
+button:hover,.open:hover { background: #105342 }
+button span { margin-left: 5px }
+aside { border-left: 2px solid #97c8b7; padding-left: 16px; margin-bottom: 22px; color: #455d55 }
+aside p, aside ol { font-size: 14px }
+a { color: var(--accent); text-underline-offset: 4px }
+ol { margin: 6px 0; padding-left: 18px }
+li { margin-bottom: 6px }
+#steps { counter-reset: item; padding: 4px 0; margin: 22px 0; list-style: none }
+#steps li { display: flex; align-items: center; gap: 12px; color: #60736c; font-size: 15px; margin: 12px 0 }
+#steps li::before { counter-increment: item; content: counter(item); font-size: 14px; background: #e5eeea; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 100% }
+#steps .now { color: var(--accent); font-weight: 650 }
+#steps .now::before { background: #176751; color: white }
+#steps .ok::before { content: "✓"; color: #216043; background: #e1efe3 }
+@media (max-width: 565px) {
+  fieldset { flex-direction: column }
+  fieldset label { justify-content: flex-start; padding-left: 14px }
+  small { display: block; margin-left: 0 }
+  footer { font-size: 12px }
+}

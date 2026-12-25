@@ -1,31 +1,59 @@
 #!/bin/bash
-# Install the CLI as the desktop user, through the desktop's existing gateway.
-set -eu
+# Run only as the desktop user. Keep all requests on the guest's existing
+# network, including retries. No host installer, credentials or shell profile.
+set -euo pipefail
 [[ "$(id -u)" != 0 && "$HOME" == /config ]] || exit 1
-cli="$HOME/.local/bin/claude"
-if [[ -x "$cli" ]]; then exit 0; fi
 umask 077
-work="$(mktemp -d)"
-script="$work/install.sh"
-trap 'rm -f "$script" "$work/.curlrc"; rmdir "$work"' EXIT
-# The official installer also uses curl for the manifest and the large CLI
-# download. Apply retries only to this process. Keep its checksum verification.
-cat >"$work/.curlrc" <<'CURL'
-retry = 5
-retry-all-errors
-retry-delay = 3
-retry-max-time = 900
-connect-timeout = 15
-max-time = 900
-CURL
-for attempt in 1 2; do
-  # Only run a complete download. Transient failures inside the upstream
-  # installer also require retrying its own package fetch.
-  if curl -qfsSL --connect-timeout 15 --max-time 90 --retry 5 --retry-all-errors --retry-delay 3 \
-    -o "$script" https://claude.ai/install.sh && [[ -s "$script" ]] &&
-    CURL_HOME="$work" bash "$script" </dev/null && [[ -x "$cli" ]]; then
-    exit 0
+cli="$HOME/.local/bin/claude"
+versions="$HOME/.local/share/claude/versions"
+[[ ! -x "$cli" ]] || exit 0
+mkdir -p "$versions" "$HOME/.local/bin"
+exec 9<"$versions"
+flock -w 900 9
+[[ ! -x "$cli" ]] || exit 0
+[[ ! -e "$cli" && ! -L "$cli" ]] || { echo '已有自定义启动入口，请先检查。' >&2; exit 1; }
+case "$(uname -m)" in
+  aarch64|arm64) platform=linux-arm64 ;;
+  x86_64) platform=linux-x64 ;;
+  *) exit 1 ;;
+esac
+work=$(mktemp -d "$versions/.agentbox.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+base=https://downloads.claude.ai/claude-code-releases
+fetch() {
+  curl -qfsSL --proto '=https' --proto-redir '=https' \
+    --connect-timeout 15 --max-time "$3" --max-filesize "$4" \
+    --retry 6 --retry-all-errors --retry-delay 2 --retry-max-time "$3" \
+    -o "$work/$2" "$base/$1"
+}
+digest() { jq -er --arg p "$platform" '.platforms[$p].checksum | select(test("^[a-f0-9]{64}$"))' "$1"; }
+verify() { printf '%s  %s\n' "$1" "$2" | sha256sum --check --status; }
+
+# The official native binary is also its own bootstrapper. Install the verified
+# release in its normal location directly, avoiding a second network install.
+fetch latest latest 60 1024
+version=$(cat "$work/latest")
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+fetch "$version/manifest.json" manifest 90 1048576
+hash=$(digest "$work/manifest")
+size=$(jq -er --arg p "$platform" '.platforms[$p].size' "$work/manifest")
+[[ "$size" =~ ^[1-9][0-9]{0,8}$ ]]
+target="$versions/$version"
+if [[ ! -e "$target" && ! -L "$target" ]]; then
+  if command -v zstd >/dev/null &&
+      fetch "$version/manifest.zst.json" compressed 30 1048576 &&
+      compressed=$(digest "$work/compressed") &&
+      fetch "$version/$platform/claude.zst" claude.zst 900 "$size"; then
+    verify "$compressed" "$work/claude.zst"
+    zstd -qdc "$work/claude.zst" | head -c "$size" >"$work/claude"
+  else
+    fetch "$version/$platform/claude" claude 900 "$size"
   fi
-  if [[ "$attempt" == 1 ]]; then sleep 3; fi
-done
-exit 1
+  verify "$hash" "$work/claude"
+  chmod 700 "$work/claude"
+  "$work/claude" --version </dev/null >/dev/null
+  mv -nT "$work/claude" "$target"
+fi
+[[ -f "$target" && ! -L "$target" && -x "$target" ]]
+verify "$hash" "$target"
+ln -sT "$target" "$cli"

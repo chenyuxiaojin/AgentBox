@@ -1,3 +1,4 @@
+import { verifyMixedPort } from "./connectivity.mjs";
 import fs from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -9,6 +10,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 process.umask(0o077);
+// Shell variables have higher priority than --env-file. Don't let another
+// project's Compose profile, published port or mount paths override this one.
+for (const k of Object.keys(process.env)) {
+  if (/^(COMPOSE_|AGENTBOX_(?:EGRESS_LOCK|MANAGED_PIN|MAC_FOLDERS|INSTALL_MASK)$|(?:SINGBOX_CONFIG|PROXY_URL|BOX_HOSTNAME|DESKTOP_(?:PORT|IMAGE|DIR)|SKILLS_DIR|DOWNLOADS_DIR|CODE_DIR|DATA_DIR|DATA_VOLUME|MEM_LIMIT)$)/.test(k))
+    delete process.env[k];
+}
 fs.mkdirSync(".manager", { recursive: true });
 const run = promisify(execFile);
 const read = (p) => fs.readFileSync(p, "utf8");
@@ -44,6 +51,17 @@ function setting(name, key) {
 }
 const desktopPort = name => Number(setting(name, "DESKTOP_PORT"));
 const pinnedProxy = name => setting(name, "AGENTBOX_EGRESS_LOCK");
+function checkPin(name) {
+  const pin = pinnedProxy(name), file = setting(name, "COMPOSE_FILE");
+  if (!pin && !setting(name, "AGENTBOX_MANAGED_PIN") && !file.includes("compose.isolated.yaml")) return;
+  const env = read(envFile(name));
+  const unambiguous = ["AGENTBOX_EGRESS_LOCK", "COMPOSE_FILE", "PROXY_URL"].every(key =>
+    env.split("\n").filter(line => line.startsWith(key + "=")).length === 1);
+  check(unambiguous && /^127\.0\.0\.1:[1-9]\d{0,4}$/.test(pin) && +pin.split(":")[1] <= 65535 &&
+    pin === endpoint(name) && file === "compose.yaml:compose.isolated.yaml" &&
+    setting(name, "PROXY_URL") === "http://host.docker.internal:" + pin.split(":")[1],
+    "断网保护配置与锁定线路不一致，已拒绝启动");
+}
 function names() {
   const list = fs.existsSync("instances") ? fs.readdirSync("instances") : [];
   return ["default", ...list.filter(n => n !== "default" && valid(n))]
@@ -68,23 +86,9 @@ export function address(raw) {
     && +port > 0 && +port <= 65535, "请填写本机混合端口或局域网 IPv4:端口");
   return host + ":" + Number(port);
 }
-async function probe(protocol, addr) {
-  try {
-    const { stdout } = await run("curl", [
-      "-q", "--silent", "--fail", "--max-time", "10", "--noproxy", "",
-      "--retry", "2", "--retry-delay", "2", "--retry-all-errors",
-      "--proxy", protocol + "://" + addr, "-o", "/dev/null",
-      "-w", "%{http_code}", "https://www.gstatic.com/generate_204",
-    ]);
-    check(stdout === "204", "status");
-  } catch {
-    const label = protocol === "http" ? "HTTP" : "SOCKS5";
-    throw new Error(label + " 检测失败，请确认代理已开启且使用混合端口，能访问 gstatic.com");
-  }
-}
 export async function testProxy(raw) {
   const addr = address(raw);
-  await Promise.all(["http", "socks5h"].map(protocol => probe(protocol, addr)));
+  await verifyMixedPort(addr, async args => (await run("curl", args, { timeout: 30000 })).stdout.trim());
   return addr;
 }
 async function docker(...args) {
@@ -131,7 +135,7 @@ async function portFor() {
     if (!used.includes(p) && (await free(p))) return p;
   throw new Error("没有可用的桌面端口");
 }
-function configure(n, addr, port) {
+function configure(n, addr, port, isolate = false) {
   const fresh = !fs.existsSync(envFile(n));
   const [ip, p] = addr.split(":");
   const host = ip === "127.0.0.1" ? localHost : ip;
@@ -147,6 +151,12 @@ function configure(n, addr, port) {
     env = re.test(env) ? env.replace(re, line) : env + "\n" + line + "\n";
   };
   set("PROXY_URL", "http://" + host + ":" + p);
+  if (isolate) {
+    check(ip === "127.0.0.1", "断网保护需要本机混合端口");
+    set("COMPOSE_FILE", "compose.yaml:compose.isolated.yaml");
+    set("AGENTBOX_EGRESS_LOCK", addr);
+    set("AGENTBOX_MANAGED_PIN", "1");
+  }
   if (fresh) {
     fs.mkdirSync(dir(n), { recursive: true });
     set("BOX_HOSTNAME", "desktop-" + randomBytes(5).toString("hex"));
@@ -172,6 +182,8 @@ async function describe(name, { active, desktop, foreign }) {
     } catch {} // A running container can still be starting its desktop.
   }
   return { name, port, addr: endpoint(name), locked: !!pinnedProxy(name), active, ready, zone, foreign,
+    memory: setting(name,"MEM_LIMIT") || "4g",
+    canChange: !pinnedProxy(name) || setting(name,"AGENTBOX_MANAGED_PIN") === "1",
     folders: folderState(read(envFile(name))) };
 }
 export async function state() {
@@ -192,6 +204,7 @@ export async function state() {
 // the local port belongs to this very project, not just any HTTP responder.
 export async function verifyDesktop(name = "default", { apps = false, repair } = {}) {
   check(valid(name) && names().includes(name), "找不到安装好的桌面");
+  checkPin(name);
   const rows = await inventory();
   const info = instanceStatus(rows, name);
   check(!info.foreign && info.desktop, "原桌面尚未就绪");
@@ -225,9 +238,40 @@ export async function verifyDesktop(name = "default", { apps = false, repair } =
 export function action(data, progress = () => {}) {
   return locked(() => perform(data, progress));
 }
+// Settings are bound to the instance chosen by the launcher. The web page
+// cannot supply project/volume names, Compose arguments or command lines.
+export function withDesktop(name, task) {
+  return locked(async () => {
+    await verifyDesktop(name);
+    const status = instanceStatus(await inventory(), name);
+    check(!status.foreign && status.desktop, "桌面归属已变化");
+    const file = envFile(name), pin = pinnedProxy(name), current = endpoint(name);
+    const dc = (...args) => docker("compose", "-p", project(name), "--env-file", file, ...args);
+    const config = async () => {
+      const cfg = JSON.parse(await dc("config", "--format", "json"));
+      const desktop = cfg.services.desktop;
+      check(cfg.name === project(name), "实例配置不匹配");
+      if (pin) check(setting(name, "COMPOSE_FILE") === "compose.yaml:compose.isolated.yaml" &&
+        pinnedProxy(name) === endpoint(name) && desktop.network_mode === "service:local" &&
+        cfg.services.net.network_mode === "service:local" && cfg.services.local.network_mode === "none" &&
+        cfg.services.relay.environment.TARGET === pinnedProxy(name), "断网保护配置不匹配");
+      const mount = desktop.volumes.find(m => m.target === "/config");
+      const actual = await docker("inspect", "-f",
+        '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Name}}{{end}}{{end}}', status.desktop[4]);
+      check(actual && mount?.type === "volume" && cfg.volumes[mount.source]?.name === actual &&
+        actual === setting(name, "DATA_VOLUME"), "请在使用原账户数据卷的桌面操作");
+      return { volume: actual, image: desktop.image };
+    };
+    const home = await config();
+    return task({ name, project: project(name), dc, docker, current, pin, file, home, config,
+      setting: key => setting(name, key), write, gateway: gateway(name),
+      configure: addr => configure(name, addr, undefined, !!pin) });
+  });
+}
 export function install({ name, addr }, progress = () => {}) {
   return locked(async () => {
     const message = await perform({ op: "install", name, addr, wait: true }, progress);
+    progress("正在核验桌面、Claude Desktop 和 Claude Code");
     const port = await verifyDesktop(name, { apps: true, repair: progress });
     return { message, port };
   });
@@ -286,12 +330,14 @@ async function perform(data, progress) {
       addr = saved[0].addr;
     }
     progress("正在验证 HTTP 和 SOCKS5");
+    check(address(addr).startsWith("127.0.0.1:"), "新桌面请填写本机混合端口。");
     addr = await testProxy(addr);
     const volumes = (await docker("volume", "ls", "-q")).split("\n");
     check(!volumes.includes(volume(name)), "同名数据卷已存在，请使用原安装目录");
-    configure(name, addr, await portFor());
+    configure(name, addr, await portFor(), true);
   } else {
     check(existing, "实例不存在");
+    checkPin(name);
     const pin = pinnedProxy(name);
     if (op === "change") {
       check(!active, "请先停止该实例再换线路");
@@ -301,8 +347,6 @@ async function perform(data, progress) {
       return "线路已更新，下次启动生效";
     }
     const current = endpoint(name);
-    check(!pin || (pin === current && setting(name, "COMPOSE_FILE") === "compose.yaml:compose.isolated.yaml"),
-      "断网保护配置与锁定线路不一致，已拒绝启动");
     if (op === "folders") {
       return changeFolders({
         data, name, file: envFile(name), project: project(name), status, pinned: pin,
@@ -352,10 +396,23 @@ async function start(name, active, progress, installing) {
         maxBuffer: 32 * 1024 * 1024 },
     );
     child.child.stdin.end();
-    child.child.stdout.on("data", (b) => {
-      if (b.toString().includes("等待桌面")) progress("正在等待远程桌面就绪");
+    let probe, reading = false, finished = false;
+    child.child.stdout.on("data", b => {
+      if (b.toString().includes("构建桌面镜像")) progress("正在下载桌面应用，首次安装需要几 GB 空间");
+      if (!b.toString().includes("等待桌面")) return;
+      progress("正在等待远程桌面就绪");
+      if (!installing || probe) return;
+      probe = setInterval(async () => {
+        if (reading) return;
+        reading = true;
+        try {
+          const size = await docker("compose", "-p", project(name), "--env-file", envFile(name),
+            "exec", "-T", "desktop", "sh", "-c", "du -sm /config/.local/share/claude/versions/.agentbox.* 2>/dev/null | cut -f1");
+          if (!finished && /^\d+$/.test(size)) progress("首次下载 Claude Code，已接收约 " + size + " MB。");
+        } catch {} finally { reading = false; }
+      }, 8000);
     });
-    await child;
+    try { await child; } finally { finished = true; clearInterval(probe); }
   } catch {
     throw new Error(
       "启动失败，配置已保留。请检查 Docker、镜像下载及代理，运行 bash mac/start.command " +

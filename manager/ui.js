@@ -1,9 +1,7 @@
 const $ = (id) => document.getElementById(id),
   modal = $("modal");
-if (location.hash) {
-  sessionStorage.key = location.hash.slice(1);
-  history.replaceState(null, "", "/");
-}
+const sessionKey = location.hash.slice(1);
+history.replaceState(null, "", "/");
 let generation = 0,
   current,
   op,
@@ -32,17 +30,17 @@ async function api(path, body = {}) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: "Bearer " + sessionStorage.key,
+      Authorization: "Bearer " + sessionKey,
     },
     body: JSON.stringify(body),
   });
   const data = await res.json();
   if (!res.ok)
-    throw Error(data.message || "请重新双击「管理台.command」打开管理页");
+    throw Error(data.message || "请从桌面右上角的「设置」重新打开多桌面管理台");
   return data;
 }
 const dialogs = {
-  save: ["添加代理", "检测并保存", "保存前通过两种协议访问 gstatic.com 进行检测。只填端口或局域网地址，无需订阅链接。"],
+  save: ["添加代理", "检测并保存", "新桌面请填本机混合端口。保存前检测 HTTP 和 SOCKS5，无需订阅链接。"],
   create: ["新建 Claude 桌面", "创建并启动", "名称使用小写字母、数字和连字符。首次构建约需 10–30 分钟，完成后点击「打开桌面」。"],
   change: ["切换代理", "保存线路", "下次启动时会按新线路重新识别地区。"],
 };
@@ -163,11 +161,7 @@ function controls(x, warning) {
     return actions;
   }
   if (x.ready) {
-    const link = el("a", "打开桌面 ↗", "btn primary");
-    link.href = "http://127.0.0.1:" + x.port + "/";
-    link.target = "_blank";
-    link.rel = "noreferrer";
-    actions.append(link);
+    actions.append(btn("打开桌面 ↗", () => send({ op: "window", name }), "primary"));
   }
   if (x.active) {
     actions.append(btn("停止", () => {
@@ -277,4 +271,5 @@ $("form").onsubmit = (e) => {
   );
 };
 refresh();
-setInterval(refresh, 3000);
+setInterval(() => { if (pending && !document.hidden) refresh(); }, 2000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

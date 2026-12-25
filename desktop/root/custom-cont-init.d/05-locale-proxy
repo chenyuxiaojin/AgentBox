@@ -1,5 +1,6 @@
 #!/usr/bin/with-contenv bash
 set -eu
+printf '%s\n' "${BOX_WORKSPACE:-/config/projects}" > /etc/agentbox-workspace
 ln -snf "/usr/share/zoneinfo/$TZ" /etc/localtime
 printf '%s\n' "$TZ" > /etc/timezone
 printf 'LANG=%s\nLC_ALL=%s\nLANGUAGE=%s\n' "$LANG" "$LC_ALL" "$LANGUAGE" > /etc/default/locale

@@ -33,3 +33,9 @@ Thumbs.db
 
 # 本机管理台
 .manager/
+.agentbox/
+.playwright-cli/
+output/
+*.tar
+*.tgz
+*.tar.zst

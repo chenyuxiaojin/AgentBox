@@ -23,7 +23,7 @@ install -o abc -g abc -m 644 /dev/stdin "$H/.config/autostart/desktop-wallpaper.
 [Desktop Entry]
 Type=Application
 Name=AgentBox Desktop
-Exec=/usr/local/bin/box-wallpaper
+Exec=/usr/local/bin/box-desktop
 X-GNOME-Autostart-enabled=true
 EOF
 

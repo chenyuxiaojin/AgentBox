@@ -2,7 +2,7 @@
 # 用已构建的本地镜像验证桌面与钥匙环，不接入网络、不加载用户卷、不启动管理台实例。
 set -euo pipefail
 docker run --pull never --rm --network none -i --entrypoint /bin/bash \
-  -e REGION_TAG=en-US -e TITLE=Desktop -e GDK_SCALE=2 "${1:-agentbox-claude:local}" -seu <<'TEST'
+  -e REGION_TAG=en-US -e TITLE=Desktop -e GDK_SCALE=2 "${1:-agentbox-claude:unified-1}" -seu <<'TEST'
 mkdir -p /run/s6/container_environment /config/Desktop /config/.local/bin /config/.local/share/applications
 ln -s /bin/true /config/.local/bin/claude
 notice=/usr/local/share/notice
@@ -78,33 +78,54 @@ grep -qx damaged "$XDG_STATE_HOME/agentbox/login.key"
 echo '通过：解锁失败时有提示、保留数据并停止启动'
 USER
 
-# Simulate a broken download and a retry without reaching an external service.
+# A truncated response, a wrong checksum or an HTML version page must never
+# cause code to run. A later retry must converge on one verified installation.
 unlink /config/.local/bin/claude
 mkdir -p /tmp/fixture
+cat >/tmp/fixture/official <<'APP'
+#!/bin/bash
+test "$1" = --version || exit 1
+touch /tmp/ran-verified
+APP
 cat >/tmp/fixture/curl <<'CURL'
 #!/bin/bash
 set -eu
+[[ "$1" == "-qfsSL" && "$*" == *"--retry-all-errors"* && "$*" == *"--proto =https"* ]]
 while [[ "$1" != -o ]]; do shift; done
-if [[ ! -e /tmp/fixture-attempt ]]; then
-  touch /tmp/fixture-attempt
-  echo 'touch /tmp/broken-ran' >"$2"
-  exit 35
-fi
-cat >"$2" <<'INSTALL'
-set -eu
-test "$CURL_HOME" != "$HOME"
-grep -qx retry-all-errors "$CURL_HOME/.curlrc"
-echo "$CURL_HOME" >/tmp/fixture-curl-home
-ln -s /bin/true "$HOME/.local/bin/claude"
-INSTALL
+echo "$2" >/tmp/fixture-attempt
+case "$3" in
+  */latest)
+    if [[ "$MODE" == html ]]; then echo '<html>' >"$2"; else echo 1.2.3 >"$2"; fi ;;
+  */manifest.json)
+    hash=$(sha256sum /tmp/fixture/official | cut -d' ' -f1)
+    jq -n --arg h "$hash" --argjson s "$(stat -c%s /tmp/fixture/official)" \
+      '{checksum:$h,size:$s} as $r | {platforms: {"linux-x64":$r,"linux-arm64":$r}}' >"$2" ;;
+  */manifest.zst.json) exit 22 ;;
+  */claude)
+    if [[ "$MODE" == partial || "$MODE" == corrupt ]]; then
+      printf '#!/bin/bash\ntouch /tmp/broken-ran\n' >"$2"
+      [[ "$MODE" == corrupt ]] || exit 35
+    else
+      cp /tmp/fixture/official "$2"
+    fi ;;
+  *) exit 22 ;;
+esac
 CURL
 chmod 755 /tmp/fixture/curl
-for i in 1 2; do
-  s6-setuidgid abc env HOME=/config PATH="/tmp/fixture:$PATH" /usr/local/bin/agentbox-install-cli
+install_test() {
+  s6-setuidgid abc env HOME=/config PATH="/tmp/fixture:$PATH" MODE="$1" /usr/local/bin/agentbox-install-cli
+}
+for mode in html partial corrupt; do
+  if install_test "$mode"; then exit 1; fi
+  test ! -e /config/.local/bin/claude
+  test ! -e /tmp/broken-ran
+  test ! -e /tmp/ran-verified
+  test ! -d "$(dirname "$(cat /tmp/fixture-attempt)")"
 done
-test -f /tmp/fixture-attempt
-test ! -e /tmp/broken-ran
-test ! -e "$(cat /tmp/fixture-curl-home)"
+install_test ok
+test -e /tmp/ran-verified
+install_test html
+test ! -e "$(cat /tmp/fixture-attempt)"
 test -x /config/.local/bin/claude
-echo '通过：不运行下载了一半的脚本，重试成功后复用 CLI'
+echo '通过：网页、半截下载和校验不匹配都不会执行，重试后复用已验证的 CLI'
 TEST

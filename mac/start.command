@@ -2,6 +2,10 @@
 # 双击启动 GoldCage（Mac）。有多套实例时会让你选择启动哪一套，或全部启动。
 # 也可以在终端里指定：mac/start.command work      （NO_BROWSER=1 时不自动打开浏览器）
 cd "$(dirname "$0")/.." || exit 1
+if [[ $# -eq 0 ]]; then
+  if [[ ! -f .env ]] || compgen -G '.agentbox/*.json' >/dev/null; then exec bash mac/install.sh; fi
+  exec node manager/app.mjs desktop
+fi
 # shellcheck source=lib-instance.sh
 . mac/lib-instance.sh
 

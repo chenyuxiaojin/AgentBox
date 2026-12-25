@@ -1,0 +1,10 @@
+#!/bin/sh
+# Run as a guest user, through the TUN (no application proxy or curl config).
+set -eu
+ip link show tun0 >/dev/null
+probe() {
+  code=$(curl -qfsS --noproxy '*' --connect-timeout 6 --max-time 12 --retry 1 \
+    --retry-delay 1 --retry-all-errors -o /dev/null -w '%{http_code}' "$1" 2>/dev/null) && [ "$code" = "$2" ]
+}
+probe https://www.gstatic.com/generate_204 204 ||
+  probe https://www.cloudflare.com/cdn-cgi/trace 200

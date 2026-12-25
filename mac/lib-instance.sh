@@ -126,7 +126,7 @@ new_instance() {
   base_sb="proxy/sing-box.json"; [ -f "$base_sb" ] || base_sb="proxy/sing-box.json.example"
   mkdir -p "$dir" || fail "无法创建 $dir"
   # 新建实例单独选线路、授权共享。绝不复制另一台桌面的 Mac 文件夹和 hostrun。
-  (umask 077; awk '!/^(AGENTBOX_EGRESS_LOCK|AGENTBOX_MAC_FOLDERS|AGENTBOX_INSTALL_MASK|DESKTOP_DIR|DOWNLOADS_DIR|CODE_DIR|SKILLS_DIR)=/ &&
+  (umask 077; awk '!/^(AGENTBOX_EGRESS_LOCK|AGENTBOX_MANAGED_PIN|AGENTBOX_MAC_FOLDERS|AGENTBOX_INSTALL_MASK|DESKTOP_DIR|DOWNLOADS_DIR|CODE_DIR|SKILLS_DIR)=/ &&
     !/^COMPOSE_PROFILES=hostrun$/ && !/^COMPOSE_FILE=compose.yaml:compose.isolated.yaml$/' \
     "$base_env" > "$dir/.env") || fail "无法创建实例配置"
   cp "$base_sb" "$dir/sing-box.json"
@@ -236,8 +236,7 @@ apply_dmi_override() {
 # 用独立窗口打开桌面（NO_BROWSER=1 时不打开）
 open_desktop() {
   [ "${NO_BROWSER:-0}" = 1 ] && return 0
-  if [ -d "/Applications/Google Chrome.app" ]; then open -na "Google Chrome" --args "--app=http://127.0.0.1:$1"
-  else open "http://127.0.0.1:$1"; fi
+  node manager/app.mjs window "$INSTANCE"
 }
 
 start_instance() {

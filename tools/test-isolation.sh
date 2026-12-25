@@ -94,14 +94,24 @@ online() {
       if ip route get "$dst" >/dev/null 2>&1; then exit 3; fi
     done
     if nc -n -z -w 2 "$1" "$2"; then exit 4; fi
-    curl -q --noproxy "*" -4 -fsS --retry 5 --retry-all-errors --retry-delay 1 --connect-timeout 8 -m 15 https://www.cloudflare.com/cdn-cgi/trace | grep "^ip="
+    # Never print the public IP. Verify HTTPS through the tunnel without
+    # making the test depend on one third-party diagnostic endpoint.
+    for attempt in 1 2 3 4; do
+      if [[ "$(curl -q --noproxy "*" -4 -fsS --connect-timeout 12 -m 20 -o /dev/null -w "%{http_code}" https://www.gstatic.com/generate_204)" == 204 ]]; then
+        echo "Tunnel HTTPS 204"; exit 0
+      fi
+      if curl -q --noproxy "*" -4 -fsS --connect-timeout 12 -m 20 https://www.cloudflare.com/cdn-cgi/trace | grep -q "^ip="; then
+        echo "Tunnel HTTPS trace verified"; exit 0
+      fi
+    done
+    exit 10
   ' bash "$host" "$port"
 }
 offline() {
   ssh_wire
   dc exec -T desktop bash -ec '
     test ! -e /sys/class/net/eth0
-    for dst in 1.1.1.1 www.cloudflare.com; do
+    for dst in 1.1.1.1 www.cloudflare.com www.gstatic.com; do
       if curl -q --noproxy "*" -4 -s -o /dev/null -m 5 -w "$dst HTTP %{http_code}\n" "https://$dst/cdn-cgi/trace"; then exit 5; fi
     done
     if timeout 5 getent ahostsv4 www.iana.org >/dev/null; then exit 6; fi

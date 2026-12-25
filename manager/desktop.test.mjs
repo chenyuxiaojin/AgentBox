@@ -23,6 +23,8 @@ function fixture(t) {
     "desktop/root/usr/share/selkies/web/icon-512.png", "desktop/root/usr/local/bin/agentbox-install-cli"])
     fs.cpSync(path.join(source, f), path.join(cwd, f), { recursive: true });
   put("mock.mjs", 'globalThis.fetch = async () => ({ ok: true });\n');
+  // Exercise the browser handoff separately from worker/network tests.
+  put("manager/launch.mjs", 'export async function windowLink(kind,name,port){ if (kind!=="mac" || name!=="default") throw Error(); return "http://127.0.0.1:"+port+"/" }');
   for (const f of ["events", "rows", "volume"]) put(f, "");
   const tool = (name, body) => put(path.join(home, "tools", name), "#!/bin/bash\nset -eu\n" + body);
   tool("docker", [
@@ -49,7 +51,7 @@ function fixture(t) {
     '  echo started >> events',
     '  echo agentbox_claude_default > volume',
     '  echo "agentbox-claude|desktop|running|$PWD|desktop" > rows',
-    '  echo "agentbox-claude|net|running|$PWD|gateway" >> rows',
+    '  echo "agentbox-claude|relay|running|$PWD|gateway" >> rows',
     '}',
   ].join("\n"));
   const env = {
@@ -78,6 +80,8 @@ test("首次安装唤起 Docker，生成 Finder 图标，打开桌面并复用�
   assert.match(events, /open -gj -a Docker/);
   assert.equal(events.match(/^probe$/gm)?.length, 2);
   assert.match(events, /docker exec -u abc desktop/);
+  assert.match(config, /^AGENTBOX_EGRESS_LOCK=127\.0\.0\.1:7890$/m);
+  assert.match(config, /^COMPOSE_FILE=compose.yaml:compose.isolated.yaml$/m);
   assert.ok(events.trimEnd().endsWith("http://127.0.0.1:" + port + "/"));
   assert.doesNotMatch(events, /#|unexpected brew/);
   assert.doesNotMatch(config, /^(COMPOSE_PROFILES|DESKTOP_DIR|DOWNLOADS_DIR|CODE_DIR)=.+/m);

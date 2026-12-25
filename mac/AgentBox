@@ -29,7 +29,7 @@ export PATH="$(dirname "$nodepath"):$PATH"
 # checks ownership and the pinned gateway, then opens the desktop directly.
 if ! message=$("$nodepath" manager/app.mjs desktop 2>&1); then
   case "$message" in
-    *线路*|*代理*|*SOCKS5*|*HTTP*) alert '连接不上原来的网络线路。请先确认代理已开启，然后重新双击图标。需要更换线路时请打开安装目录里的 mac/管理台.command。' ;;
+    *线路*|*代理*|*SOCKS5*|*HTTP*) alert '连接不上原来的网络线路。请先确认代理已开启，然后重新双击图标。进入桌面后可在右上角查看网络设置。' ;;
     *Docker*) alert '桌面服务暂时没有启动。请检查 Docker Desktop 是否有待确认的提示，完成后再双击图标。' ;;
     *正在运行*|*尚未就绪*) alert '桌面仍在准备，请稍候再双击一次。' ;;
     *) alert '桌面暂时无法打开。请让安装时用的 AI 运行 node manager/app.mjs status 检查原有桌面，无需重新安装。' ;;

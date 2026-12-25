@@ -70,7 +70,16 @@ test("管理台和命令行共用线路检测、实例生命周期与保护规�
   await action({ op: "install", name });
   assert.match(read(config), /^DATA_VOLUME=agentbox-claude-work_config$/m);
   assert.match(read(config), /^SINGBOX_CONFIG=.\/instances\/work\/sing-box.json$/m);
-  const original = read(config);
+  const fresh = read(config);
+  assert.match(fresh, /^AGENTBOX_MANAGED_PIN=1$/m);
+  assert.match(fresh, /^AGENTBOX_EGRESS_LOCK=127\.0\.0\.1:7890$/m);
+  for (const key of ["AGENTBOX_EGRESS_LOCK", "COMPOSE_FILE", "PROXY_URL"]) {
+    fs.writeFileSync(config, fresh.replace(new RegExp("^"+key+"=.*$", "m"), ""));
+    await assert.rejects(action({ op:"start", name }), /断网保护/);
+  }
+  // An older unlocked install must retain its original proxy workflow.
+  const original = fresh.replace(/^(?:AGENTBOX_MANAGED_PIN|AGENTBOX_EGRESS_LOCK|COMPOSE_FILE)=.*\n/gm, "");
+  fs.writeFileSync(config, original);
   assert.match(await action({ op: "install", name }), /已运行/);
   assert.equal((await state()).items[0].zone, "Asia/Tokyo");
   for (const status of ["running", "paused", "restarting"]) {

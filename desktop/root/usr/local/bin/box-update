@@ -6,6 +6,10 @@ QUIET=0; [ "${1:-}" = "--quiet" ] && QUIET=1
 log() { [ "$QUIET" = 1 ] || echo "[update] $*"; }
 
 if [ "$(id -u)" != 0 ]; then exec sudo -E "$0" "$@"; fi
+. /etc/profile.d/99-locale.sh
+if mountpoint -q /workspace/code && [ -f /etc/agentbox-workspace ]; then
+  export BOX_WORKSPACE="$(cat /etc/agentbox-workspace)"
+fi
 
 EXT_ID="fcoeoabgfenejglbffodgkkbkcdhcgfn"
 EXT_POLICY="$(cat /etc/opt/chrome/policies/managed/managed_policies.json)"

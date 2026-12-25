@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=Projects
+Name[zh_CN]=项目
+Name[zh_TW]=專案
+Name[zh_HK]=專案
+Name[ja]=プロジェクト
+Name[ko]=프로젝트
+Name[de]=Projekte
+Name[fr]=Projets
+Name[es]=Proyectos
+Name[pt]=Projetos
+Name[it]=Progetti
+Name[nl]=Projecten
+Name[pl]=Projekty
+Name[sv]=Projekt
+Name[fi]=Projektit
+Name[da]=Projekter
+Name[nb]=Prosjekter
+Name[he]=פרויקטים
+Icon=folder
+Exec=/usr/local/bin/box-launchers --projects
+Terminal=false
+Categories=Utility;

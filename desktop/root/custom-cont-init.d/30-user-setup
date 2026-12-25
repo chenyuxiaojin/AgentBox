@@ -2,6 +2,7 @@
 # 用户环境：sudo、Claude Code（原生安装，可自动更新）、启动器、输入法、钥匙环自动解锁
 U=abc
 H=/config
+install -d -o "$U" -g "$U" "$H/projects"
 
 # 1) sudo 免密码（容器没有 SYS_ADMIN，sudo 也卸不掉伪造的机器信息），保留代理和时区语言变量
 rm -f /etc/sudoers.d/claudebox   # 旧版本的文件名

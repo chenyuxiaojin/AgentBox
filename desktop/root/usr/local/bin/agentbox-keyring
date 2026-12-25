@@ -1,0 +1,73 @@
+#!/bin/bash
+# 同一个入口供 XFCE 登录和 Claude 启动器使用。只管理本实例首次创建的登录钥匙环。
+set -euo pipefail
+
+service_running() {
+  # 只问总线当前是否有服务。新进程注册完成前直接查询集合会触发第二次自动启动。
+  [[ "$(gdbus call --session --timeout 3 --dest org.freedesktop.DBus \
+    --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner \
+    org.freedesktop.secrets)" == '(true,)' ]]
+}
+
+ready() {
+  local service=/org/freedesktop/secrets login=/org/freedesktop/secrets/collection/login
+  local dbus=(gdbus call --session --timeout 3 --dest org.freedesktop.secrets)
+  # 只读取默认集合路径和锁定状态，绝不读取其中保存的条目。
+  [[ "$("${dbus[@]}" --object-path "$service" --method org.freedesktop.Secret.Service.ReadAlias default)" == "(objectpath '$login',)" ]] &&
+    [[ "$("${dbus[@]}" --object-path "$login" --method org.freedesktop.DBus.Properties.Get org.freedesktop.Secret.Collection Locked)" == '(<false>,)' ]]
+}
+
+unlock() (
+  set -eu
+  umask 077
+  : "${DBUS_SESSION_BUS_ADDRESS:?XFCE session required}"
+  local state="${XDG_STATE_HOME:-$HOME/.local/state}/agentbox" rings="${XDG_DATA_HOME:-$HOME/.local/share}/keyrings"
+  local key="$state/login.key" tmp
+  mkdir -p -m 700 "$state"
+  [[ -O "$state" && ! -L "$state" ]] || exit 1
+  chmod 700 "$state"
+  exec 9>"$state/unlock.lock"
+  flock -w 15 9
+
+  if [[ ! -e "$key" ]]; then
+    # 原来由用户自己创建的钥匙环保留原来的处理方式，绝不为它重设密码。
+    if compgen -G "$rings/*.keyring" >/dev/null || [[ -e "$rings/default" ]]; then
+      exit 0
+    fi
+    [[ ! -L "$key" ]] || exit 1
+    tmp="$(mktemp "$state/.login.XXXXXXXX")"
+    trap 'rm -f -- "$tmp"' EXIT
+    head -c 32 /dev/urandom | base64 -w0 > "$tmp"
+    [[ $(stat -c %s "$tmp") == 44 ]] || exit 1
+    mv -T "$tmp" "$key"
+    trap - EXIT
+  fi
+  [[ -f "$key" && -O "$key" && ! -L "$key" && $(stat -c %s "$key") == 44 ]] || exit 1
+  chmod 600 "$key"
+  if service_running && ready 2>/dev/null; then exit 0; fi
+  # 空输入不会创建登录钥匙环。密钥只通过标准输入传入，不进命令行、环境变量和日志。
+  # D-Bus 可能已启动了一个锁定的守护进程。已解锁时上面的检查会保留原进程。
+  gnome-keyring-daemon --replace --unlock --components=secrets,pkcs11 < "$key" 9>&- >/dev/null
+  for _ in {1..15}; do
+    if service_running && ready 2>/dev/null; then exit 0; fi
+    sleep 0.1
+  done
+  exit 1
+)
+
+mode="${1:-}"
+failed() {
+  echo 'AgentBox: 钥匙环未就绪，已保留原始数据。' >&2
+  if [[ "$mode" == --claude ]]; then
+    notify-send 'AgentBox' '钥匙环未就绪，请检查桌面数据卷。已有数据已保留。' || true
+  fi
+  exit 1
+}
+# 显式退出和命令失败都要通知桌面启动器。成功时先撤销钩子再启动应用。
+trap failed EXIT
+unlock
+trap - EXIT
+if [[ "$mode" == --claude ]]; then
+  shift
+  exec claude-desktop "$@"
+fi

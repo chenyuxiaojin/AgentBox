@@ -1,4 +1,4 @@
-# GoldCage —— 隔离的 Claude 桌面工作环境
+# AgentBox Claude 隔离桌面工作环境
 # Linux 桌面 + Claude 桌面版 + Claude Code + Chrome，在本机浏览器里打开使用。
 # sudo 免密开放；容器没有 SYS_ADMIN / NET_ADMIN 能力，sudo 也卸不掉伪造的机器信息。
 #
@@ -16,6 +16,8 @@ services:
   # desktop 容器本身仍无 NET_ADMIN / SYS_ADMIN / SYS_TIME 权限。
   net:
     image: ghcr.io/sagernet/sing-box:latest
+    # 锁定实例必须加载隔离文件以清空 networks。漏载时引用未定义的网络，Compose 会拒绝启动。
+    networks: ["default${AGENTBOX_EGRESS_LOCK:+-requires-isolation}"]
     # 每套各不相同、看起来像真实电脑的主机名；由启动脚本首次运行时随机生成写进 env 文件
     hostname: ${BOX_HOSTNAME:?请在 env 文件里设置 BOX_HOSTNAME（mac/start.command 会自动生成）}
     extra_hosts:
@@ -69,17 +71,22 @@ services:
       SELKIES_CPU_ENCODE_THREADING: "true"
       SELKIES_FRAMERATE: "60,8-120"
       SELKIES_MAC_CMD_AS_CTRL: "true"
-      # 浏览器标签页标题和"安装为 App"时的名字。容器里的进程也能读到它，所以默认用通用名字
-      TITLE: ${UI_TITLE:-Desktop}
-      # 作者自用开关（见 desktop/root/usr/local/lib/notice.sh）；其他人留空即可，署名声明会正常显示
-      LICENSE_KEY: ${LICENSE_KEY:-}
+      # 浏览器标签页和安装为 App 时使用的名字
+      TITLE: ${UI_TITLE:-AgentBox}
+      # 仅传目录别名，Mac 路径由 Compose 在本机解析。
+      AGENTBOX_MAC_FOLDERS: ${AGENTBOX_MAC_FOLDERS:-}
       # 硬件身份（DMI）、machine-id 不再通过环境变量传入：由 10-identity 首次启动时随机生成，存在数据卷里
     # 不使用 privileged，不挂 docker.sock，不直通任何设备；
     # 默认能力集里没有 SYS_ADMIN / NET_ADMIN。
     shm_size: "2gb"
+    # 安装目录位于共享文件夹内时，用空的只读目录遮住管理台和私有配置。
+    tmpfs:
+      - "${AGENTBOX_INSTALL_MASK:-/run/agentbox-install-mask}:ro,noexec,nosuid,nodev,size=4096,mode=0000"
     # DMI 硬件信息目录的伪造覆盖层在 compose.dmi.yaml 里：
     # 启动脚本检测到 Docker 虚拟机里有 DMI 信息时，会自动启用它（复制为 compose.override.yaml）。
     volumes:
+      # 现有镜像也能在启动时更新文件选择器，无需重新构建。
+      - ./desktop/root/custom-cont-init.d/35-mac-folders:/custom-cont-init.d/35-mac-folders:ro
       # 强制 DNS 走 1.1.1.1 / 8.8.8.8（被 sing-box tun0 劫持走远端 DoH，绕过 Docker 127.0.0.11）
       - ./proxy/resolv.conf:/etc/resolv.conf:ro
       # 用户数据（Chrome 资料、Claude 登录状态、Claude Code）。
@@ -91,7 +98,7 @@ services:
       - ${DESKTOP_DIR:-scratch-desktop}:/workspace/Desktop
       - ${DOWNLOADS_DIR:-scratch-downloads}:/workspace/Downloads
       - ${CODE_DIR:-scratch-code}:/workspace/code
-    mem_limit: ${MEM_LIMIT:-8g}
+    mem_limit: ${MEM_LIMIT:-4g}
     restart: unless-stopped
 
 volumes:

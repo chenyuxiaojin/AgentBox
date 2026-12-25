@@ -1,4 +1,5 @@
-import { action, state } from "./core.mjs";
+import { action, install, state, verifyDesktop } from "./core.mjs";
+import { installShortcut, openDesktop, wakeDocker } from "./desktop.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import { randomBytes } from "node:crypto";
@@ -67,18 +68,14 @@ async function serve() {
       if (job.busy) return send(409, { message: "已有任务正在执行" });
       job = { busy: true, message: "正在处理…", error: false };
       send(202, job);
-      action(data, (m) => (job.message = m))
-        .then((message) => (job = { busy: false, message, error: false }))
-        .catch(
-          (e) =>
-            (job = {
-              busy: false,
-              error: true,
-              message: e.message.startsWith("Command failed")
-                ? "Docker 操作失败，请检查 Docker Desktop"
-                : e.message,
-            }),
-        );
+      try {
+        const message = await action(data, progress => { job.message = progress; });
+        job = { busy: false, message, error: false };
+      } catch (e) {
+        const message = e.message.startsWith("Command failed")
+          ? "Docker 操作失败，请检查 Docker Desktop" : e.message;
+        job = { busy: false, message, error: true };
+      }
     } catch {
       send(400, { message: "本地配置或请求格式错误" });
     }
@@ -91,6 +88,16 @@ async function serve() {
 }
 try {
   if (mode === "serve") await serve();
+  else if (mode === "desktop") {
+    await wakeDocker();
+    await action({ op: "start", name: "default", wait: true });
+    console.log("已就绪", await openDesktop(await verifyDesktop()));
+  } else if (mode === "shortcut") {
+    if (args.length && (args.length !== 1 || args[0] !== "--if-needed"))
+      throw Error("用法：node manager/app.mjs shortcut");
+    const shortcut = await installShortcut({ automatic: args[0] === "--if-needed" });
+    if (shortcut) console.log("桌面图标已就绪：AgentBox Claude");
+  }
   else if (mode === "open") {
     if (!(await open())) {
       const child = spawn(process.execPath, ["manager/app.mjs", "serve"], {
@@ -109,39 +116,32 @@ try {
   } else if (mode === "status") {
     const s = await state();
     console.log(s.warning || "Docker 已连接");
-    for (const x of s.items)
-      console.log(
-        x.name,
-        x.foreign
-          ? "属于其他目录"
-          : x.ready
-            ? "就绪"
-            : x.active
-              ? "启动中"
-              : "停止",
-        x.port,
-        x.zone,
-      );
+    for (const x of s.items) {
+      const status = x.foreign ? "属于其他目录" : x.ready ? "就绪" : x.active ? "启动中" : "停止";
+      const shared = x.folders.custom ? "自定义共享" : x.folders.selected.length
+        ? "共享 " + x.folders.selected.length + " 个 Mac 文件夹" : "文件夹共享已关";
+      console.log(x.name, status, x.port, x.zone, ...(x.locked ? ["代理已锁定"] : []), shared);
+    }
   } else if (["install", "probe"].includes(mode)) {
-    if (
-      args.some((a, i) =>
-        i % 2 === 0 ? !["--proxy", "--name"].includes(a) : a.startsWith("--"),
-      ) ||
-      args.length % 2
-    )
-      throw new Error("用法：install --proxy 端口 [--name 名称]");
-    const opt = Object.fromEntries(
-      Array.from({ length: args.length / 2 }, (_, i) =>
-        args.slice(i * 2, i * 2 + 2),
-      ),
-    );
-    console.log(
-      await action(
-        { op: mode, name: opt["--name"] || "default", addr: opt["--proxy"] },
-        console.log,
-      ),
-    );
-  } else throw new Error("可用命令：open、status、probe、install");
+    const options = {};
+    for (let i = 0; i < args.length; i += 2) {
+      const key = args[i], value = args[i + 1];
+      if (!["--proxy", "--name"].includes(key) || value === undefined || value.startsWith("--"))
+        throw new Error("用法：install --proxy 端口 [--name 名称]");
+      options[key] = value;
+    }
+    const request = { op: mode, name: options["--name"] || "default", addr: options["--proxy"] };
+    if (mode === "install") {
+      await wakeDocker();
+      const { message, port } = await install(request, console.log);
+      console.log(message);
+      if (request.name === "default") {
+        await installShortcut();
+        await openDesktop(port);
+        console.log("安装完成。以后双击 Mac 桌面上的「AgentBox Claude」即可。");
+      }
+    } else console.log(await action(request, console.log));
+  } else throw new Error("可用命令：install、desktop、shortcut、status、probe、open");
 } catch (e) {
   console.error(e.message);
   process.exitCode = 1;

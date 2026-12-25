@@ -1,0 +1,71 @@
+#!/bin/bash
+# Run after the desktop account has been created. All writes belong to the
+# container user and stay under /config. Never chmod/chown the Mac mounts.
+set -euo pipefail
+if [[ $(id -u) == 0 ]]; then
+  exec /usr/bin/s6-setuidgid abc /bin/bash "$0"
+fi
+export HOME=/config
+cd "$HOME"
+umask 077
+selected=,${AGENTBOX_MAC_FOLDERS:-},
+places=.local/share/agentbox/mac-folders
+shortcut='Desktop/Mac 文件夹'
+pair=.config/claude-vm-hostrun
+entries=()
+maps=()
+remove_link() {
+  if [[ -L "$1" && "$(readlink "$1")" == "$2" ]]; then unlink "$1"; fi
+}
+folder() {
+  local key=$1 dest=$2 original=$3 name=$4
+  if [[ "$selected" == *",$key,"* ]]; then
+    mountpoint -q "$dest" && [[ -r "$dest" && -x "$dest" && -w "$dest" ]] || {
+      echo "Mac folder unavailable: $key" >&2; exit 1;
+    }
+    entries+=("file://$dest Mac $name")
+    maps+=("\"$dest=\$HOST_HOME/$original\"")
+    mkdir -p "$places"
+    if [[ ! -e "$places/$name" && ! -L "$places/$name" ]]; then
+      ln -s "$dest" "$places/$name"
+    fi
+  else
+    remove_link "$places/$name" "$dest"
+  fi
+}
+[[ ! -L "$places" && ! -L Desktop ]] || exit 1
+folder desktop /workspace/Desktop Desktop 桌面
+folder downloads /workspace/Downloads Downloads 下载
+folder projects /workspace/code 项目 项目
+if ((${#entries[@]})); then
+  mkdir -p Desktop
+  if [[ ! -e "$shortcut" && ! -L "$shortcut" ]]; then ln -s "$HOME/$places" "$shortcut"; fi
+else
+  remove_link "$shortcut" "$HOME/$places"
+fi
+
+# Thunar and native GTK folder choosers use these bookmarks. Keep user entries.
+for gtk in gtk-3.0 gtk-4.0; do
+  bookmarks=".config/$gtk/bookmarks"
+  if [[ ! -f "$bookmarks" && ${#entries[@]} == 0 ]]; then continue; fi
+  [[ ! -L "$bookmarks" && ! -L ".config/$gtk" ]] || exit 1
+  mkdir -p ".config/$gtk"
+  tmp=$(mktemp "$bookmarks.XXXXXX")
+  if [[ -f "$bookmarks" ]]; then
+    awk '$0!="file:///workspace/Desktop Mac 桌面" &&
+         $0!="file:///workspace/Downloads Mac 下载" &&
+         $0!="file:///workspace/code Mac 项目" {print}' "$bookmarks" > "$tmp"
+  fi
+  if ((${#entries[@]})); then printf '%s\n' "${entries[@]}" >> "$tmp"; fi
+  if cmp -s "$tmp" "$bookmarks"; then rm -f "$tmp"; else mv "$tmp" "$bookmarks"; fi
+done
+
+# Never enable hostrun here. Only update path translation for our existing pair.
+if [[ -f "$pair/agentbox-pair" && -f "$pair/env" && ! -L "$pair/env" ]]; then
+  tmp=$(mktemp "$pair/env.XXXXXX")
+  awk -v line="SHARE_MAPS=(${maps[*]})" '
+    /^SHARE_MAPS=/ { print line; seen=1; next }
+    { print } END { if (!seen) exit 1 }' "$pair/env" > "$tmp"
+  if cmp -s "$tmp" "$pair/env"; then rm -f "$tmp"; else mv "$tmp" "$pair/env"; fi
+fi
+printf '%s\n' "${AGENTBOX_MAC_FOLDERS:-}" > /tmp/.agentbox-mac-folders

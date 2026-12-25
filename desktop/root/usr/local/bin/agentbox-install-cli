@@ -1,0 +1,31 @@
+#!/bin/bash
+# Install the CLI as the desktop user, through the desktop's existing gateway.
+set -eu
+[[ "$(id -u)" != 0 && "$HOME" == /config ]] || exit 1
+cli="$HOME/.local/bin/claude"
+if [[ -x "$cli" ]]; then exit 0; fi
+umask 077
+work="$(mktemp -d)"
+script="$work/install.sh"
+trap 'rm -f "$script" "$work/.curlrc"; rmdir "$work"' EXIT
+# The official installer also uses curl for the manifest and the large CLI
+# download. Apply retries only to this process. Keep its checksum verification.
+cat >"$work/.curlrc" <<'CURL'
+retry = 5
+retry-all-errors
+retry-delay = 3
+retry-max-time = 900
+connect-timeout = 15
+max-time = 900
+CURL
+for attempt in 1 2; do
+  # Only run a complete download. Transient failures inside the upstream
+  # installer also require retrying its own package fetch.
+  if curl -qfsSL --connect-timeout 15 --max-time 90 --retry 5 --retry-all-errors --retry-delay 3 \
+    -o "$script" https://claude.ai/install.sh && [[ -s "$script" ]] &&
+    CURL_HOME="$work" bash "$script" </dev/null && [[ -x "$cli" ]]; then
+    exit 0
+  fi
+  if [[ "$attempt" == 1 ]]; then sleep 3; fi
+done
+exit 1

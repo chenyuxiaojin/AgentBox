@@ -248,11 +248,12 @@ keysync_filter_keypress (GtkIMContext *context, GdkEventKey *event)
 
 /* ---- everything else is forwarded to the simple context ---- */
 
-static void
-keysync_set_client_window (GtkIMContext *context, GdkWindow *window)
-{
-  gtk_im_context_set_client_window (KEYSYNC_CONTEXT (context)->slave, window);
-}
+/* Typed one-argument delegates. Keep focus and reset explicit for pending input. */
+#define FORWARD_SETTER(method, type)                                      \
+  static void keysync_##method (GtkIMContext *context, type value)        \
+  { gtk_im_context_##method (KEYSYNC_CONTEXT (context)->slave, value); }
+
+FORWARD_SETTER (set_client_window, GdkWindow *)
 
 static void
 keysync_get_preedit_string (GtkIMContext *context, gchar **str, PangoAttrList **attrs, gint *cursor_pos)
@@ -285,17 +286,9 @@ keysync_reset (GtkIMContext *context)
   gtk_im_context_reset (self->slave);
 }
 
-static void
-keysync_set_cursor_location (GtkIMContext *context, GdkRectangle *area)
-{
-  gtk_im_context_set_cursor_location (KEYSYNC_CONTEXT (context)->slave, area);
-}
-
-static void
-keysync_set_use_preedit (GtkIMContext *context, gboolean use_preedit)
-{
-  gtk_im_context_set_use_preedit (KEYSYNC_CONTEXT (context)->slave, use_preedit);
-}
+FORWARD_SETTER (set_cursor_location, GdkRectangle *)
+FORWARD_SETTER (set_use_preedit, gboolean)
+#undef FORWARD_SETTER
 
 static void
 keysync_set_surrounding (GtkIMContext *context, const gchar *text, gint len, gint cursor_index)
@@ -309,23 +302,14 @@ on_commit (GtkIMContext *slave, const gchar *str, GtkIMContext *self)
   g_signal_emit_by_name (self, "commit", str);
 }
 
-static void
-on_preedit_changed (GtkIMContext *slave, GtkIMContext *self)
-{
-  g_signal_emit_by_name (self, "preedit-changed");
-}
+#define FORWARD_PREEDIT(event)                                                \
+  static void on_preedit_##event (GtkIMContext *slave, GtkIMContext *self)    \
+  { g_signal_emit_by_name (self, "preedit-" #event); }
 
-static void
-on_preedit_start (GtkIMContext *slave, GtkIMContext *self)
-{
-  g_signal_emit_by_name (self, "preedit-start");
-}
-
-static void
-on_preedit_end (GtkIMContext *slave, GtkIMContext *self)
-{
-  g_signal_emit_by_name (self, "preedit-end");
-}
+FORWARD_PREEDIT (changed)
+FORWARD_PREEDIT (start)
+FORWARD_PREEDIT (end)
+#undef FORWARD_PREEDIT
 
 static gboolean
 on_retrieve_surrounding (GtkIMContext *slave, GtkIMContext *self)

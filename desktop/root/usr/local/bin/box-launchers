@@ -31,6 +31,10 @@ for f in /usr/share/applications/*[Cc]laude*.desktop \
   esac
   # 在每一行 Exec= 的可执行文件后面插入沙箱、语言与防弹窗参数（已有则不重复）
   sed -E "/--no-sandbox/!s#^(Exec=[^ ]+)#\1 ${flags}#" "$f" > "$APPS/$base"
+  # XFCE 的自动启动任务可能还没运行。桌面、应用菜单和协议链接都先确认钥匙环可用。
+  case "$base" in
+    *[Cc]laude*) sed -i -E 's#^Exec=(/usr/bin/)?claude-desktop( |$)#Exec=/usr/local/bin/agentbox-keyring --claude\2#' "$APPS/$base" ;;
+  esac
   # 避免桌面同时出现 google-chrome.desktop 和 com.google.Chrome.desktop 两个重复图标
   [ "$base" = "com.google.Chrome.desktop" ] || cp "$APPS/$base" "$H/Desktop/"
 done

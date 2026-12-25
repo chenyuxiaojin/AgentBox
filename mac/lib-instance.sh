@@ -13,11 +13,9 @@ INSTANCES_DIR="instances"
 
 fail() { echo; echo "✗ $*"; [ -t 0 ] && { echo "按回车关闭"; read -r; }; exit 1; }
 
-# ---------- 署名声明 ----------
-# GoldCage 由 jidouqie 免费提供（抖音「吉豆茄」）。
-# 作者自用：.env 里 LICENSE_KEY 的 SHA-256 等于下面的值时不显示。其他人请保留署名。
+# ---------- 启动提示与旧版桌面快捷方式偏好 ----------
 NOTICE_OWNER_SHA256=2f1792f6f93acdbae1c68d219296b179a6f3851d2bb3b49c6e14f055606a66d7
-# 作者自用：不显示署名声明，也不在桌面放图标
+# 沿用原项目作者自用时不创建桌面快捷方式的偏好。
 is_author() {
   local k
   k="$(grep -E '^LICENSE_KEY=' .env 2>/dev/null | tail -n1 | cut -d= -f2-)"
@@ -27,9 +25,8 @@ show_notice() {
   if is_author; then return 0; fi
   echo
   echo "────────────────────────────────────────────────────────────"
-  echo " GoldCage 金丝笼 · 免费、源码公开的 Claude 隔离桌面方案"
-  echo " 作者 jidouqie · 欢迎抖音关注「吉豆茄」"
-  echo " 源码：https://github.com/jidouqie/goldcage"
+  echo " AgentBox Claude · 隔离桌面"
+  echo " https://github.com/chenyuxiaojin/AgentBox"
   echo "────────────────────────────────────────────────────────────"
 }
 
@@ -49,7 +46,9 @@ instance_use() {
 
 dc() { docker compose -p "$PROJECT" --env-file "$ENV_FILE" "$@"; }
 
-port_of() { ( instance_use "$1" >/dev/null 2>&1 && p="$(get_env DESKTOP_PORT)" && echo "${p:-13100}" ); }
+desktop_port() { get_env DESKTOP_PORT 13100; }
+desktop_image() { get_env DESKTOP_IMAGE agentbox-claude:local; }
+port_of() { ( instance_use "$1" >/dev/null 2>&1 && desktop_port ); }
 
 # 选择实例：参数里给了就用参数；只有一套时直接用；否则列出来让用户选。ALLOW_ALL=1 时多一个"全部"。
 # 结果放在 PICKED（实例名或 all）
@@ -92,21 +91,18 @@ is_old_default_hostname() { case "$1" in ""|debian-desktop) return 0 ;; esac; re
 
 # 确保当前实例有自己的主机名和数据卷名（只在缺失或还是旧默认值时生成，之后保持不变）
 ensure_identity() {
-  local h v
+  local h
   h="$(get_env BOX_HOSTNAME)"
   if is_old_default_hostname "$h"; then
     h="$(gen_hostname)"; set_env BOX_HOSTNAME "$h"
     echo "  已为实例 $INSTANCE 生成主机名：$h"
   fi
-  v="$(get_env DATA_VOLUME)"
-  if [ -z "$v" ]; then
-    if [ "$INSTANCE" = default ]; then
-      v=agentbox_claude_default
-    else
-      v="agentbox-claude-${INSTANCE}_config"
-    fi
-    set_env DATA_VOLUME "$v"
-  fi
+  [ -n "$(get_env DATA_VOLUME)" ] || set_env DATA_VOLUME "$(instance_volume)"
+}
+
+instance_volume() {
+  if [ "$INSTANCE" = default ]; then echo agentbox_claude_default
+  else echo "${PROJECT}_config"; fi
 }
 
 # ---------- 新建实例 ----------
@@ -129,7 +125,10 @@ new_instance() {
   base_env=".env"; [ -f "$base_env" ] || base_env=".env.example"
   base_sb="proxy/sing-box.json"; [ -f "$base_sb" ] || base_sb="proxy/sing-box.json.example"
   mkdir -p "$dir" || fail "无法创建 $dir"
-  cp "$base_env" "$dir/.env"
+  # 新建实例单独选线路、授权共享。绝不复制另一台桌面的 Mac 文件夹和 hostrun。
+  (umask 077; awk '!/^(AGENTBOX_EGRESS_LOCK|AGENTBOX_MAC_FOLDERS|AGENTBOX_INSTALL_MASK|DESKTOP_DIR|DOWNLOADS_DIR|CODE_DIR|SKILLS_DIR)=/ &&
+    !/^COMPOSE_PROFILES=hostrun$/ && !/^COMPOSE_FILE=compose.yaml:compose.isolated.yaml$/' \
+    "$base_env" > "$dir/.env") || fail "无法创建实例配置"
   cp "$base_sb" "$dir/sing-box.json"
   chmod 600 "$dir/.env"
 
@@ -137,7 +136,7 @@ new_instance() {
   port="$(free_port)"
   set_env DESKTOP_PORT "$port"
   set_env BOX_HOSTNAME "$(gen_hostname)"
-  set_env DATA_VOLUME "agentbox-claude-${name}_config"
+  set_env DATA_VOLUME "$(instance_volume)"
   set_env SINGBOX_CONFIG "./$dir/sing-box.json"
   set_env DATA_DIR ""      # 数据放在这套自己的 Docker 数据卷里
 
@@ -173,6 +172,7 @@ ensure_docker() {
 # 用法：ask_proxy <sing-box.json> <回车时的默认值，例如 7890 或 192.168.1.10:7890>；结果说明放在 PROXY_SHOWN
 ask_proxy() {
   local sb="$1" def="$2" ans yn host port test_host code
+  [ -z "$(get_env AGENTBOX_EGRESS_LOCK)" ] || fail "该实例已锁定代理，不能切换线路"
   echo "  代理软件装在这台 Mac 上：只填端口，例如 7890"
   echo "  代理在局域网另一台电脑上：填 IP:端口，例如 192.168.1.10:7890（那台电脑的代理要开启「允许局域网连接」）"
   while true; do
@@ -227,19 +227,9 @@ first_run_default() {
 apply_dmi_override() {
   local img
   rm -f compose.override.yaml
-  img="$(get_env DESKTOP_IMAGE)"; img="${img:-agentbox-claude:local}"
+  img="$(desktop_image)"
   if docker run --rm --entrypoint test "$img" -d /sys/devices/virtual/dmi/id 2>/dev/null; then
     cp compose.dmi.yaml compose.override.yaml
-  fi
-}
-
-# 项目改名前（ClaudeBox）的默认实例，容器属于 compose 项目 claudebox。启动新项目前先移除旧容器，
-# 否则两套会抢同一个端口。数据卷是 external 的，不会被删除。
-legacy_running() { return 1; }
-legacy_down() {
-  if legacy_running; then
-    echo "  发现改名前的旧容器（项目 claudebox），先移除（数据卷保留）..."
-    docker compose -p claudebox --env-file "$ENV_FILE" down >/dev/null 2>&1 || true
   fi
 }
 
@@ -251,13 +241,13 @@ open_desktop() {
 }
 
 start_instance() {
-  local port img t0 told
+  local port img t0 told base wait_limit
   instance_use "$1" || fail "没有这个实例：$1"
-  port="$(get_env DESKTOP_PORT)"; port="${port:-13100}"
+  port="$(desktop_port)"
   echo
   echo "======== 实例 $INSTANCE ========"
   # 容器常驻后台：已经在运行就直接打开窗口
-  if dc ps --status running -q desktop | grep -q . && curl -s -o /dev/null -m 2 "http://127.0.0.1:$port"; then
+  if dc ps --status running -q desktop | grep -q . && curl -qfs --noproxy '*' -o /dev/null -m 2 "http://127.0.0.1:$port"; then
     echo "实例 $INSTANCE 已在运行，正在打开桌面..."
     open_desktop "$port"
     return 0
@@ -265,84 +255,44 @@ start_instance() {
   setup_dirs
   ensure_identity
   # 平时直接用本机已有的镜像启动，不检查更新（更新镜像请双击 mac/rebuild.command）；只有第一次没有镜像时才构建
-  img="$(get_env DESKTOP_IMAGE)"; img="${img:-agentbox-claude:local}"
+  img="$(desktop_image)"
   if ! docker image inspect "$img" >/dev/null 2>&1; then
     echo "第一次运行要下载并构建桌面镜像（约 6 GB），通常需要 10–30 分钟，请不要关闭这个窗口。"
+    # Docker Desktop can pull an image even when BuildKit's metadata request fails.
+    # Seed an empty local cache without changing an existing tag or daemon settings.
+    base="$(sed -n 's/^ARG BASE_IMAGE=//p' desktop/Dockerfile | head -n1)"
+    if [ -n "$base" ] && ! docker image inspect "$base" >/dev/null 2>&1; then
+      docker pull "$base" || echo "基础镜像预下载没有完成，正在由构建器重试…"
+    fi
     dc build || fail "镜像构建失败，请根据上面的报错排查，或附上这段输出到项目 Issue 反馈"
   fi
   apply_dmi_override
   docker volume create "$(get_env DATA_VOLUME)" >/dev/null 2>&1 || true
-  legacy_down
   dc up -d || fail "启动失败，请根据上面的报错排查，或附上这段输出到项目 Issue 反馈"
   echo "等待桌面就绪..."
   t0=$SECONDS; told=0
-  while [ $((SECONDS - t0)) -lt 300 ]; do
-    curl -s -o /dev/null -m 2 "http://127.0.0.1:$port" && break
+  wait_limit=300
+  if [ "${AGENTBOX_INSTALLING:-0}" = 1 ]; then wait_limit=1800; fi
+  while [ $((SECONDS - t0)) -lt "$wait_limit" ]; do
+    curl -qfs --noproxy '*' -o /dev/null -m 2 "http://127.0.0.1:$port" && break
     sleep 2
     if [ "$told" = 0 ] && [ $((SECONDS - t0)) -gt 30 ]; then
       echo "（新数据卷第一次启动时，要在桌面里装好 Claude Code，网络慢时需要几分钟）"; told=1
     fi
   done
-  curl -fsS -o /dev/null -m 3 "http://127.0.0.1:$port" || fail "桌面未就绪，请检查代理与 desktop 日志"
+  curl -qfsS --noproxy '*' -o /dev/null -m 3 "http://127.0.0.1:$port" || fail "桌面未就绪，请检查代理与 desktop 日志"
   open_desktop "$port"
   echo "实例 $INSTANCE 已启动：http://127.0.0.1:$port"
 }
 
 # ---------- 桌面图标 ----------
-# 第一次启动成功后，在桌面放一个「GoldCage 金丝笼」小程序，双击直接用 Chrome 的独立窗口打开桌面网页
-# （Docker Desktop 开机自启、容器常驻后台，所以不经过脚本）。端口变了会自动更新；
-# 用户自己删掉后不再放回（默认实例的 .env 里记 DESKTOP_SHORTCUT=1）；作者自用时不放。
-# shellcheck disable=SC2016  # 生成的小程序里 $URL 要原样保留
-desktop_app_script() {
-  printf '%s\n' '#!/bin/bash' \
-    '# GoldCage 桌面图标（由 mac/start.command 生成）：直接用独立窗口打开 GoldCage 桌面' \
-    "URL='$1'" \
-    'if [ -d "/Applications/Google Chrome.app" ]; then open -na "Google Chrome" --args "--app=$URL"' \
-    'else open "$URL"; fi'
-}
-
+# 安装和手动启动共用同一个图标。日常双击只唤醒原桌面，不进入管理台。
 ensure_desktop_app() {
-  local app="$HOME/Desktop/AgentBox Claude.app" exe port want img saved="$ENV_FILE" isnew=1
-  [ -d "$HOME/Desktop" ] || return 0
+  [ -f .env ] && [ -d "$HOME/Desktop" ] || return 0
   if is_author; then return 0; fi
-  exe="$app/Contents/MacOS/GoldCage"
-  ENV_FILE=.env
-  port="$(get_env DESKTOP_PORT)"
-  want="$(desktop_app_script "http://127.0.0.1:${port:-13100}")"
-  if [ -d "$app" ]; then
-    isnew=0
-    if [ "$(cat "$exe" 2>/dev/null)" = "$want" ]; then ENV_FILE="$saved"; return 0; fi
-  elif [ -n "$(get_env DESKTOP_SHORTCUT)" ]; then
-    ENV_FILE="$saved"; return 0
+  if command -v node >/dev/null 2>&1; then
+    node manager/app.mjs shortcut --if-needed
+  else
+    echo "桌面已启动。安装 Node.js 20 或更新版本后可生成桌面图标。"
   fi
-  rm -rf "$app"
-  if ! mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"; then ENV_FILE="$saved"; return 0; fi
-  cat > "$app/Contents/Info.plist" <<'EOS'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleName</key><string>GoldCage</string>
-  <key>CFBundleDisplayName</key><string>GoldCage 金丝笼</string>
-  <key>CFBundleIdentifier</key><string>local.agentbox.claude.launcher</string>
-  <key>CFBundleExecutable</key><string>GoldCage</string>
-  <key>CFBundleIconFile</key><string>GoldCage</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>LSUIElement</key><true/>
-</dict>
-</plist>
-EOS
-  printf '%s\n' "$want" > "$exe"
-  chmod 755 "$exe"
-  # 图标：sips 不能直接把 180px 的 PNG 转成 icns，先放大到 256px 再转
-  img="$(mktemp -d)"
-  sips -z 256 256 docs/assets/apple-touch-icon.png --out "$img/icon.png" >/dev/null 2>&1 \
-    && sips -s format icns "$img/icon.png" --out "$app/Contents/Resources/GoldCage.icns" >/dev/null 2>&1 || true
-  rm -rf "$img"
-  touch "$app"
-  set_env DESKTOP_SHORTCUT 1
-  ENV_FILE="$saved"
-  if [ "$isnew" = 1 ]; then echo "已在桌面放了「GoldCage 金丝笼」图标，以后双击它就能直接打开。"; fi
-  return 0
 }

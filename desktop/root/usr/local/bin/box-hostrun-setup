@@ -18,7 +18,6 @@ HOST_IP="host.docker.internal"
 HOST_USER=""
 SHARE_ROOT=""
 MAPS=()
-MAPS_SET=0
 KEYCHAIN=""
 VM_NAME_ARG=""
 WRITE_CLAUDE_MD=1
@@ -52,7 +51,7 @@ while [ $# -gt 0 ]; do
     --map)
       need "$@"
       case "$2" in /*=/*) ;; *) die 1 "--map 格式必须为 容器路径=宿主机路径：$2" ;; esac
-      MAPS+=("$2"); MAPS_SET=1; shift 2 ;;
+      MAPS+=("$2"); shift 2 ;;
     --keychain)
       need "$@"
       case "$2" in on|off) KEYCHAIN="$2" ;; *) die 1 "--keychain 只能是 on 或 off：$2" ;; esac
@@ -66,14 +65,13 @@ done
 
 # 沿用上次配置
 if [ -f "$CONF_DIR/env" ]; then
-  P_ALIAS=""; P_USER=""; P_IP=""; P_KEYCHAIN=""; P_VM_NAME=""; P_MAPS=()
+  P_USER=""; P_KEYCHAIN=""; P_VM_NAME=""
   load_prev() {
     local HOST_ALIAS="" HOST_IP="" HOST_USER="" KEYCHAIN="" VM_NAME="" SHARE_MAPS=()
     # shellcheck disable=SC1091
     . "$CONF_DIR/env" || return 1
-    P_ALIAS="$HOST_ALIAS"; P_USER="$HOST_USER"; P_IP="$HOST_IP"
+    P_USER="$HOST_USER"
     P_KEYCHAIN="$KEYCHAIN"; P_VM_NAME="$VM_NAME"
-    P_MAPS=( "${SHARE_MAPS[@]}" )
   }
   load_prev
   [ -n "$HOST_USER" ] || HOST_USER="$P_USER"
@@ -81,10 +79,7 @@ if [ -f "$CONF_DIR/env" ]; then
   [ -n "$VM_NAME_ARG" ] || VM_NAME_ARG="$P_VM_NAME"
 fi
 
-# 若未手动传 --map，直接按当前环境变量重建映射（避免残留已移除的旧目录）
-if [ "$MAPS_SET" -eq 0 ]; then
-  MAPS=()
-fi
+# 只补充本次 --map 未指定的目录，不复用旧挂载。
 add_map_if_missing() {
   local vm_p="$1" host_p="${2%/}" m
   [ -n "$host_p" ] && [ -d "$vm_p" ] || return 0
@@ -97,15 +92,14 @@ add_map_if_missing() {
 # mountinfo 第 4 列是挂载源内部的路径；Docker Desktop for Mac 的挂载源形如 /run/host_mark/Users，
 # 对应宿主机的 /Users。旧版本的 HOST_*_DIR 环境变量如果还在，优先使用。
 host_path_of() {
-  local vm_p="$1" line root src
-  line="$(awk -v mp="$vm_p" '$5 == mp { print; exit }' /proc/self/mountinfo)"
-  [ -n "$line" ] || return 0
-  root="$(printf '%s\n' "$line" | awk '{ print $4 }')"
-  src="$(printf '%s\n' "$line" | awk '{ for (i = 1; i <= NF; i++) if ($i == "-") { print $(i + 2); exit } }')"
-  case "$src" in
-    /run/host_mark/*) printf '/%s%s' "${src#/run/host_mark/}" "$root" ;;
-    *) case "$root" in /docker/*) ;; *) printf '%s' "$root" ;; esac ;;   # Docker 命名卷（空占位）不是宿主机目录
-  esac
+  awk -v mp="$1" '$5 == mp {
+    for (i = 1; i <= NF; i++) if ($i == "-") {
+      src = $(i+2)
+      if (sub("^/run/host_mark/", "/", src)) printf "%s%s", src, $4
+      else if ($4 !~ /^\/docker\//) printf "%s", $4
+      exit
+    }
+  }' /proc/self/mountinfo
 }
 add_map_if_missing "/skills" "${HOST_SKILLS_DIR:-$(host_path_of /skills)}"
 add_map_if_missing "/workspace/Desktop" "${HOST_DESKTOP_DIR:-$(host_path_of /workspace/Desktop)}"

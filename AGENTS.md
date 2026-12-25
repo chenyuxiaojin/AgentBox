@@ -4,12 +4,16 @@
 
 ## 接到安装请求时
 
-1. 确认仓库根目录有 manager/app.mjs 和 mac/管理台.command。已有 Claude 专属版优先复用原目录。若发现 v0.3 或更早的 Rust 版，在新目录安装 main，不覆盖旧程序或数据。检查 macOS、Node.js 20 以上、Docker Desktop、docker compose version 和磁盘剩余空间。使用本机 Docker Unix 套接字。缺少依赖时在用户授权范围内安装。若需系统密码或接受许可，由用户在本机操作。启动 Docker Desktop 后等待 docker info 成功。
-2. 运行 node manager/app.mjs status。已有默认实例时运行 node manager/app.mjs install 复用原配置。首次安装只需用户选定的本机 HTTP + SOCKS5 混合端口，或局域网 IPv4:端口。未知时只问这一项，可以打开 node manager/app.mjs open 让用户本地录入。不要索取订阅、口令、SSH 私钥，不扫描端口，不改系统代理。
-3. 已知端口时执行 node manager/app.mjs install --proxy 端口号。将占位内容替换成用户选定的值。命令先验证两种协议，随后生成私有配置、创建独立数据卷、按需构建镜像并等待桌面就绪。首次下载可能耗时较长，不要重复启动。若用户在管理台只保存了一条线路，直接运行 node manager/app.mjs install 即可，无须查看地址。多开按需追加 --name work 等独立名称。
-4. 运行 node manager/app.mjs status 检查实际端口、就绪状态和时区。使用 curl -fsS -o /dev/null http://127.0.0.1:实际端口/ 验证页面。默认实例可用 docker compose -p agentbox-claude --env-file .env exec -T desktop sh -c 'command -v claude-desktop && test -x /config/.local/bin/claude' 核对应用。命名实例改用 -p agentbox-claude-实例名 --env-file instances/实例名/.env。若应用安装失败如实报告，网页就绪不等于账号登录成功。
-5. 运行 node manager/app.mjs open，交付管理台位置、浏览器桌面链接及验证结果。授权用户自行登录，不开启 Mac 远程登录、hostrun 或额外目录共享。失败时保留已有数据，不清理其他项目，不打印私有配置、令牌、完整环境变量或登录资料。
+目标是让用户双击 Mac 桌面上的 **AgentBox Claude** 直接使用原桌面。你负责完成安装、启动和验证。不要让用户手动配置 Docker、运行命令、在管理台新建实例或记住网址。
+
+1. 确认 macOS、可用空间和安装目录。优先复用原来的 Claude 专属版。可将 `~/Desktop/AgentBox Claude.app/Contents/Resources/AgentBoxProject` 当作纯文本路径读取，核实目录下有 `manager/app.mjs`、`mac/install.sh`。也可核查本机 Docker 项目 agentbox-claude 的工作目录。已有安装先保留配置、登录卷及本地改动，不要覆盖旧目录、重置分支或删除容器。若只有 v0.3 或更早的 Rust 版，保留旧版，另装 main。
+2. 首次安装请把 [main](https://github.com/chenyuxiaojin/AgentBox) 放入固定目录，例如 `"$HOME/Library/Application Support/AgentBox Claude"`。可用 git clone --branch main 或下载 main 源码包解压。不要从临时目录或下载目录直接生成长期使用的图标。已有 Claude 专属版若缺少安装脚本，先检查原目录、分支、远端和本地改动。仅当用户要求更新且确认是本仓库干净的 main 分支时，用 `git pull --ff-only origin main` 更新。无法安全快进时保留原状。进入安装目录，无需 npm install。
+3. 检查 Node.js 20 以上、Docker Desktop 和 Compose。已有 Homebrew 时，下一步的安装脚本可补齐缺少的依赖。没有 Homebrew 且缺少依赖时，在用户授权范围内通过 [Node.js LTS](https://nodejs.org/en/download) 和 [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/) 对应芯片的官方安装包完成安装。需要系统密码、许可或桌面访问授权时，请用户在本机确认。只使用本机 Docker Unix 套接字，不切换用户的 Docker 上下文，不改系统或代理软件设置。
+4. 已有默认桌面或已在管理台保存唯一一条线路时，运行 `bash mac/install.sh`。首次安装需要用户指定的 HTTP 和 SOCKS5 混合端口，或局域网 IPv4:端口。未知时只问这一项，不猜端口、不扫描、不索取订阅和口令。运行 `bash mac/install.sh --proxy 端口号`，用用户指定的值替换占位符。默认只安装一个桌面。不要自动开启 Mac 远程登录、hostrun 或文件夹共享。
+5. 等待脚本完成，它会按需启动 Docker、检查线路、启动桌面、核验应用与本机端口、生成图标并直接打开桌面。首次下载较慢，不要重复启动。运行 `node manager/app.mjs status` 核对 default 就绪和实际端口，检查 `test -x "$HOME/Desktop/AgentBox Claude.app/Contents/MacOS/AgentBox"` 和 `curl -qfsS --noproxy '*' -o /dev/null http://127.0.0.1:实际端口/`。交付时只需指出图标、验证结果，并让用户自己登录 Claude。不要额外打开管理台或重复开窗。
+
+失败时保留配置和原始数据，按错误检查依赖、镜像下载、混合端口或权限。不要输出私有配置、令牌、完整环境变量和登录资料。脚本完成配置后可在原目录运行 `bash mac/install.sh` 继续安装。网页可达不代表应用安装或账号登录成功。仅在用户要求管理线路、共享目录或多开时，运行 `node manager/app.mjs open` 打开本机管理台。
 
 ## 开发验证
 
-运行 node --test manager/test.mjs 和 node manager/app.mjs status。多实例停启测试只用新建的空白实例，不操作已有登录桌面。
+运行 `node --test manager/test.mjs manager/regression.test.mjs manager/desktop.test.mjs` 和 `node manager/app.mjs status`。多实例停启测试只用新建的空白实例，不操作已有登录桌面。

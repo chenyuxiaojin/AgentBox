@@ -1,0 +1,38 @@
+#!/bin/bash
+# Finder launches this executable inside AgentBox Claude.app, without a terminal.
+set -u
+resources="$(cd "$(dirname "$0")/../Resources" && pwd -P)" || exit 1
+export PATH="/opt/homebrew/opt/node@24/bin:/usr/local/opt/node@24/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/Docker.app/Contents/Resources/bin:$HOME/Applications/Docker.app/Contents/Resources/bin:$HOME/.docker/bin:$HOME/.local/bin"
+unset NO_BROWSER
+alert() {
+  /usr/bin/osascript - "$1" <<'APPLESCRIPT' >/dev/null
+on run argv
+  display alert "AgentBox Claude" message (item 1 of argv) buttons {"知道了"} default button 1
+end run
+APPLESCRIPT
+}
+root="$(cat "$resources/AgentBoxProject" 2>/dev/null)"
+if [[ "$root" != /* || ! -f "$root/manager/app.mjs" || ! -f "$root/.env" ]] || ! cd "$root"; then
+  alert '找不到原来的安装目录。请让安装时用的 AI 找回原目录并修复桌面图标，保留原有数据。'
+  exit 1
+fi
+nodepath="$(cat "$resources/NodePath" 2>/dev/null)"
+if [[ ! -x "$nodepath" ]]; then
+  nodepath="$(command -v node || true)"
+fi
+if [[ ! -x "$nodepath" ]]; then
+  alert '运行组件已被移走。请让安装时用的 AI 修复 Node.js 和桌面图标。'
+  exit 1
+fi
+export PATH="$(dirname "$nodepath"):$PATH"
+# Do not source .env or run a login shell. The manager reads the current port,
+# checks ownership and the pinned gateway, then opens the desktop directly.
+if ! message=$("$nodepath" manager/app.mjs desktop 2>&1); then
+  case "$message" in
+    *线路*|*代理*|*SOCKS5*|*HTTP*) alert '连接不上原来的网络线路。请先确认代理已开启，然后重新双击图标。需要更换线路时请打开安装目录里的 mac/管理台.command。' ;;
+    *Docker*) alert '桌面服务暂时没有启动。请检查 Docker Desktop 是否有待确认的提示，完成后再双击图标。' ;;
+    *正在运行*|*尚未就绪*) alert '桌面仍在准备，请稍候再双击一次。' ;;
+    *) alert '桌面暂时无法打开。请让安装时用的 AI 运行 node manager/app.mjs status 检查原有桌面，无需重新安装。' ;;
+  esac
+  exit 1
+fi

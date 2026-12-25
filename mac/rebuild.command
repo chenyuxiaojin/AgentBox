@@ -24,19 +24,14 @@ log "实例：${INSTANCE}（compose 项目 ${PROJECT}）"
 ensure_identity
 BAK_DIR="${HOME}/goldcage-backups"
 VOL="$(get_env DATA_VOLUME)"; VOL="${VOL:-agentbox_claude_default}"
-IMG="$(get_env DESKTOP_IMAGE)"; IMG="${IMG:-agentbox-claude:local}"
+IMG="$(desktop_image)"
 PREV="${IMG%%:*}:previous"
-PORT="$(get_env DESKTOP_PORT)"; PORT="${PORT:-13100}"
+PORT="$(desktop_port)"
 DATA_DIR="$(get_env DATA_DIR)"
-
-# 改名前（ClaudeBox）的默认实例属于 compose 项目 claudebox：把它当作"当前这套"来停止、备份，重建前再移除。
-LEGACY=0; legacy_running && LEGACY=1
-cur() { if [ "${LEGACY}" = 1 ]; then docker compose -p claudebox --env-file "${ENV_FILE}" "$@"; else dc "$@"; fi; }
-[ "${LEGACY}" = 1 ] && log "发现改名前的旧容器（项目 claudebox），会在重建时迁移到新项目 ${PROJECT}（数据卷不变）"
 
 # 构建前先给当前容器用的镜像打上 :previous 标签，用于回滚。
 # Docker 的 containerd 镜像存储里，镜像一旦失去标签就查不到了，所以必须在构建（标签被移走）之前打。
-OLD_ID="$(docker inspect -f '{{.Image}}' "$(cur ps -q desktop 2>/dev/null)" 2>/dev/null || true)"
+OLD_ID="$(docker inspect -f '{{.Image}}' "$(dc ps -q desktop 2>/dev/null)" 2>/dev/null || true)"
 HAVE_PREV=0
 if [ -n "${OLD_ID}" ]; then
   if [ "$(docker image inspect -f '{{.Id}}' "${IMG}" 2>/dev/null)" = "${OLD_ID}" ]; then
@@ -74,7 +69,7 @@ if [ "${CHECK}" = 1 ]; then
 fi
 
 log "2/6 停止桌面容器（网关容器不动）"
-cur stop desktop || fail "停止桌面容器失败"
+dc stop desktop || fail "停止桌面容器失败"
 
 if [ -z "${DATA_DIR}" ]; then
   BAK="${BAK_DIR}/${VOL}-$(date +%Y%m%d-%H%M%S).tar.gz"
@@ -83,7 +78,7 @@ if [ -z "${DATA_DIR}" ]; then
         czf "/bak/$(basename "${BAK}")" -C /src . \
      || ! tar tzf "${BAK}" >/dev/null 2>&1; then
     log "备份失败，按原样启动回去，不重建"
-    cur start desktop
+    dc start desktop
     fail "备份失败（${BAK}），容器已按原样启动"
   fi
   log "备份完成：$(du -h "${BAK}" | cut -f1)"
@@ -93,7 +88,6 @@ fi
 
 log "4/6 用新镜像重建桌面容器"
 apply_dmi_override
-legacy_down
 dc up -d --no-build || log "docker compose up 报错，继续检查"
 
 log "5/6 自检"

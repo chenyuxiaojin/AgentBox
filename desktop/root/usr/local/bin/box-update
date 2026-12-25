@@ -19,23 +19,15 @@ if ! apt-get update -o Dpkg::Use-Pty=0 $([ "$QUIET" = 1 ] && echo "-qq"); then
 fi
 
 pkgs=()
-dpkg -s claude-desktop >/dev/null 2>&1 && pkgs+=(claude-desktop)
-dpkg -s claude-duet >/dev/null 2>&1 && pkgs+=(claude-duet)
-dpkg -s google-chrome-stable >/dev/null 2>&1 && pkgs+=(google-chrome-stable)
-dpkg -s chromium >/dev/null 2>&1 && pkgs+=(chromium)
-
+for pkg in claude-desktop claude-duet google-chrome-stable chromium; do
+  dpkg -s "$pkg" >/dev/null 2>&1 && pkgs+=("$pkg")
+done
+upgrade() {
+  DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" --only-upgrade "${pkgs[@]}"
+}
 if [ "${#pkgs[@]}" -gt 0 ]; then
-  if [ "$QUIET" = 1 ]; then
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --only-upgrade "${pkgs[@]}" >/dev/null 2>&1 || {
-      log "apt 升级失败"
-      exit 1
-    }
-  else
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade "${pkgs[@]}" || {
-      log "apt 升级失败"
-      exit 1
-    }
-  fi
+  if [ "$QUIET" = 1 ]; then upgrade -qq >/dev/null 2>&1
+  else upgrade; fi || { log "apt 升级失败"; exit 1; }
 fi
 after_desktop="$(dpkg-query -W -f='${Version}' claude-desktop 2>/dev/null || echo '未安装')"
 apt-get clean
@@ -50,7 +42,7 @@ if [ -x /config/.local/bin/claude ]; then
     su -s /bin/bash abc -c 'export HOME=/config PATH="/config/.local/bin:$PATH"; /config/.local/bin/claude update' || log "Claude Code CLI 检查更新时出现提示（可忽略）"
   fi
 else
-  su -s /bin/bash abc -c 'export HOME=/config PATH="/config/.local/bin:$PATH"; curl -fsSL https://claude.ai/install.sh | bash' || log "Claude Code CLI 安装失败"
+  su -s /bin/bash abc -c 'export HOME=/config PATH="/config/.local/bin:$PATH"; /usr/local/bin/agentbox-install-cli' || log "Claude Code CLI 安装失败"
 fi
 after_cli="$(su -s /bin/bash abc -c 'export PATH="/config/.local/bin:$PATH"; claude --version 2>/dev/null' || echo '未安装')"
 
@@ -66,20 +58,15 @@ ext_ver="$(jq -r '.version' /config/.config/google-chrome/Default/Extensions/"$E
 /usr/local/bin/box-launchers
 
 echo
-if [ "$before_desktop" != "$after_desktop" ]; then
-  log "Claude Desktop 已更新：$before_desktop → $after_desktop（重新打开 Claude 生效）"
-else
-  log "Claude Desktop 已是最新：$after_desktop"
-fi
-if [ "$before_cli" != "$after_cli" ]; then
-  log "Claude Code CLI 已更新：$before_cli → $after_cli"
-else
-  log "Claude Code CLI 已是最新：$after_cli"
-fi
+report_version() {
+  if [ "$2" = "$3" ]; then log "$1 已是最新：$3"
+  else log "$1 已更新：$2 → $3${4:-}"; fi
+}
+report_version "Claude Desktop" "$before_desktop" "$after_desktop" "（重新打开 Claude 生效）"
+report_version "Claude Code CLI" "$before_cli" "$after_cli"
 if [ -n "$ext_ver" ]; then
   log "Claude Chrome 插件（$EXT_ID）：当前 $ext_ver（已启用托管策略自动更新，重启 Chrome 生效）"
 else
   log "Claude Chrome 插件（$EXT_ID）：已通过托管策略预装，打开 Chrome 后将自动拉取最新版"
 fi
 log "Claude Duet：已提供桌面 Web App 入口（https://claude.ai/duet，云端自动保持最新）"
-[ "$QUIET" = 1 ] || { . /usr/local/lib/notice.sh 2>/dev/null && { notice_hidden || notice_print; }; }

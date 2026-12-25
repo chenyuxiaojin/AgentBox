@@ -1,4 +1,4 @@
-# GoldCage 桌面镜像：Debian + XFCE 桌面（Selkies 串流，浏览器访问）
+# AgentBox Claude 桌面镜像：Debian + XFCE 桌面（Selkies 串流，浏览器访问）
 # 预装：Claude 桌面版（官方 apt 源）、Google Chrome（arm64 无官方包时退回 Chromium）、
 #       中文字体、fcitx5（已安装，默认不启动）、gnome-keyring（保存 Claude 登录状态）、ssh 客户端、keysync 输入法模块
 ARG BASE_IMAGE=lscr.io/linuxserver/webtop:debian-xfce
@@ -18,10 +18,10 @@ RUN gcc -shared -fPIC -O2 -Wall -Werror -o /src/im-keysync.so /src/im-keysync.c 
 
 FROM ${BASE_IMAGE}
 
-LABEL org.opencontainers.image.title="GoldCage" \
-      org.opencontainers.image.description="GoldCage 金丝笼：免费、源码公开的 Claude 隔离桌面方案。作者 jidouqie，欢迎抖音关注「吉豆茄」。" \
-      org.opencontainers.image.authors="jidouqie" \
-      org.opencontainers.image.source="https://github.com/jidouqie/goldcage" \
+LABEL org.opencontainers.image.title="AgentBox Claude" \
+      org.opencontainers.image.description="AgentBox Claude 隔离桌面" \
+      org.opencontainers.image.authors="chenyuxiaojin, jidouqie" \
+      org.opencontainers.image.source="https://github.com/chenyuxiaojin/AgentBox" \
       org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0"
 
 ARG CLAUDE_KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
@@ -92,20 +92,10 @@ RUN set -eux; \
 RUN test -f /defaults/startwm.sh && mv /defaults/startwm.sh /defaults/startwm.base.sh
 
 COPY root/ /
+# Chrome 和 Chromium 使用同一份初始策略，运行时各自写入出口地区语言。
+COPY root/etc/opt/chrome/policies/managed/managed_policies.json /etc/chromium/policies/managed/
 RUN find /custom-cont-init.d /usr/local/bin /defaults/startwm.sh -type f \
         -exec sed -i 's/\r$//' {} + -exec chmod 755 {} +
 
-# 网页客户端的两份副本（40-notice 启动时选用其中一份）：
-# - web-fixed：在页面最前面固定像素密度，浏览器拖到不同显示器上时，远程桌面的分辨率和界面大小保持不变
-# - web-notice：web-fixed 再加上顶部署名条（GoldCage · jidouqie · 抖音「吉豆茄」），作者模式之外使用
-# 交互式终端的署名：bash.bashrc 读取 /etc/profile.d/zz-notice.sh（启用时才存在）
-RUN set -eux; \
-    cp -a /usr/share/selkies/web /usr/share/selkies/web-fixed; \
-    perl -0pi -e 'BEGIN { local $/; open my $f, "<", "/usr/local/share/notice/dpr-snippet.html" or die; $s = <$f> } s#<head>#<head>$s#' \
-        /usr/share/selkies/web-fixed/index.html; \
-    grep -q '/\*dpr\*/' /usr/share/selkies/web-fixed/index.html; \
-    cp -a /usr/share/selkies/web-fixed /usr/share/selkies/web-notice; \
-    perl -0pi -e 'BEGIN { local $/; open my $f, "<", "/usr/local/share/notice/web-snippet.html" or die; $s = <$f> } s#</body>#$s</body>#' \
-        /usr/share/selkies/web-notice/index.html; \
-    grep -q gc-notice /usr/share/selkies/web-notice/index.html; \
-    printf '\n[ -r /etc/profile.d/zz-notice.sh ] && . /etc/profile.d/zz-notice.sh\n' >> /etc/bash.bashrc
+# 40-notice 在底座生成 manifest 后创建网页入口，沿用底座原始 HTML 和桌面缩放。
+RUN test -f /usr/share/selkies/web/index.html && test -x /usr/local/bin/agentbox-keyring

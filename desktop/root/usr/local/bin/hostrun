@@ -150,6 +150,9 @@ show_tail() {
 }
 
 case $action in
+  attach|wait|log) known $name || { print -u2 "没有这个任务：$name"; exit 1 } ;;
+esac
+case $action in
   run)
     mode=$3; cwd=$(dec $4); cmd=$(dec $5); vm=$(dec $6)
     if ! have_tmux; then
@@ -184,13 +187,11 @@ case $action in
     exit $rc ;;
 
   attach)
-    known $name || { print -u2 "没有这个任务：$name"; exit 1 }
     follow $name ${3:-0}; rc=$?
     (( rc == 124 )) && print -u2 "任务还在运行：${name}（已等待 ${3} 秒）。再次 --attach 会从头输出；只看最新内容用 --log。"
     exit $rc ;;
 
   wait)
-    known $name || { print -u2 "没有这个任务：$name"; exit 1 }
     limit=${3:-0}; t0=$SECONDS
     while running $name && [[ ! -f $J/$name.exit ]]; do
       if (( limit > 0 && SECONDS - t0 >= limit )); then print -u2 "任务还在运行：${name}（已等待 $limit 秒）"; exit 124; fi
@@ -200,7 +201,6 @@ case $action in
     exit $(job_code $name) ;;
 
   log)
-    known $name || { print -u2 "没有这个任务：$name"; exit 1 }
     lines=${3:-100}
     if [[ ${4:-0} == 1 ]]; then exec tail -n $lines -f $J/$name.(log|out|err)(N); fi
     show_tail $name $lines ;;
@@ -298,24 +298,28 @@ physical_path() {
 
 # ---------- 路径在某个共享根目录下：输出对应的宿主机路径 ----------
 # 共享根目录有两类：宿主机主目录（SHARE_ROOT ⇔ HOST_HOME），以及 SHARE_MAPS 里额外的「虚拟机路径=宿主机路径」
-map_prefix() {
-  local p=$1 i=0 m v h
-  if [ -n "$SHARE_ROOT" ]; then
+# 两个方向使用相同的匹配顺序，整段目录匹配，避免 /work 误匹配 /work2。
+translate_path() {
+  local p=$1 direction=$2 i=-1 m v h from to
+  while [ "$i" -lt ${#SHARE_MAPS[@]} ]; do
+    if [ "$i" -eq -1 ]; then
+      v=$SHARE_ROOT; h=$HOST_HOME
+    else
+      m=${SHARE_MAPS[$i]}
+      v=${m%%=/*}; h=/${m#*=/}
+    fi
+    i=$((i + 1))
+    [ -n "$v" ] || continue
+    if [ "$direction" = host ]; then from=$v; to=$h
+    else from=$h; to=$v; fi
     case "$p" in
-      "$SHARE_ROOT") printf '%s\n' "$HOST_HOME"; return 0 ;;
-      "$SHARE_ROOT"/*) printf '%s\n' "$HOST_HOME${p#"$SHARE_ROOT"}"; return 0 ;;
-    esac
-  fi
-  while [ $i -lt ${#SHARE_MAPS[@]} ]; do
-    m=${SHARE_MAPS[$i]}; i=$((i + 1))
-    v=${m%%=/*}; h=/${m#*=/}
-    case "$p" in
-      "$v") printf '%s\n' "$h"; return 0 ;;
-      "$v"/*) printf '%s\n' "$h${p#"$v"}"; return 0 ;;
+      "$from"|"$from"/*) printf '%s\n' "$to${p#"$from"}"; return 0 ;;
     esac
   done
   return 1
 }
+map_prefix() { translate_path "$1" host; }
+to_vm() { translate_path "$1" vm; }
 
 # ---------- 路径本身已经是宿主机路径 ----------
 is_host_path() {
@@ -366,26 +370,6 @@ valid_num() {
 # 用单引号转义参数。不用 printf %q：它不转义 = 开头的词，zsh 会把 == 、=ls 这类参数当成命令路径去展开
 q() { local s=$1 sq="'" rp="'\\''"; printf "'%s'" "${s//$sq/$rp}"; }
 
-# ---------- 宿主机路径 → 虚拟机路径（to_host 的反方向）----------
-to_vm() {
-  local p=$1 i=0 m v h
-  if [ -n "$SHARE_ROOT" ]; then
-    case "$p" in
-      "$HOST_HOME") printf '%s\n' "$SHARE_ROOT"; return 0 ;;
-      "$HOST_HOME"/*) printf '%s\n' "$SHARE_ROOT${p#"$HOST_HOME"}"; return 0 ;;
-    esac
-  fi
-  while [ $i -lt ${#SHARE_MAPS[@]} ]; do
-    m=${SHARE_MAPS[$i]}; i=$((i + 1))
-    v=${m%%=/*}; h=/${m#*=/}
-    case "$p" in
-      "$h") printf '%s\n' "$v"; return 0 ;;
-      "$h"/*) printf '%s\n' "$v${p#"$h"}"; return 0 ;;
-    esac
-  done
-  return 1
-}
-
 # ---------- 转发命令（shim）----------
 SHIM_DIR="$HOME/.local/bin"
 SHIM_MARK="# claude-vm-hostrun shim"
@@ -398,17 +382,18 @@ valid_tool() {
 # 转发命令的参数：指向共享目录的绝对路径换成宿主机路径（包括 --选项=路径 的写法），其余原样。
 # 指向虚拟机本地文件的参数宿主机看不到，给出提醒。
 host_arg() {
-  local a=$1 k v hp
+  local a=$1 prefix="" v hp
   case "$a" in
-    /*)
-      if hp=$(map_prefix "${a%/}"); then printf '%s' "$hp"; return 0; fi
-      warn_local "$a" ;;
-    -*=/*)
-      k=${a%%=*}; v=${a#*=}
-      if hp=$(map_prefix "${v%/}"); then printf '%s=%s' "$k" "$hp"; return 0; fi
-      warn_local "$v" ;;
+    /*) v=$a ;;
+    -*=/*) prefix="${a%%=*}="; v=${a#*=} ;;
+    *) printf '%s' "$a"; return 0 ;;
   esac
-  printf '%s' "$a"
+  if hp=$(map_prefix "${v%/}"); then
+    printf '%s%s' "$prefix" "$hp"
+  else
+    warn_local "$v"
+    printf '%s' "$a"
+  fi
 }
 warn_local() {
   case "$1" in
@@ -623,18 +608,12 @@ case "${1:-}" in
     done
     exit $rc ;;
 
-  --ls)    remote n ls; exit $? ;;
-  --clean) remote n clean; exit $? ;;
+  --ls|--clean) remote n "${1#--}"; exit $? ;;
 
-  --attach)
+  --attach|--wait)
+    action=${1#--}
     shift; name_and_timeout "$@"
-    remote n attach "$name" "$timeout"; rc=$?
-    [ $rc -eq 255 ] && check_unreachable
-    exit $rc ;;
-
-  --wait)
-    shift; name_and_timeout "$@"
-    remote n wait "$name" "$timeout"; rc=$?
+    remote n "$action" "$name" "$timeout"; rc=$?
     [ $rc -eq 255 ] && check_unreachable
     exit $rc ;;
 

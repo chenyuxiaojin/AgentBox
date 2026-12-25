@@ -27,13 +27,13 @@
       margin: auto;
       padding: 0 28px;
     }
-    .row,
-    header .wrap,
-    .actions {
+    .row, header .wrap, .actions, .logo {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 12px;
+    }
+    .row, header .wrap, .actions {
+      justify-content: space-between;
       flex-wrap: wrap;
     }
     header .wrap {
@@ -42,8 +42,6 @@
     .logo {
       font-size: 19px;
       letter-spacing: -0.6px;
-      display: flex;
-      align-items: center;
       gap: 11px;
     }
     .logo svg {
@@ -52,19 +50,17 @@
     header small {
       color: #b6ccbe;
     }
+    h1, h2, dd {
+      margin: 0;
+    }
     h1 {
       font-size: 30px;
       letter-spacing: -1px;
-      margin: 0;
     }
     h2 {
       font-size: 18px;
-      margin: 0;
     }
-    p,
-    small,
-    .muted,
-    footer {
+    p, small, footer {
       color: #67706a;
     }
     p {
@@ -73,10 +69,7 @@
     main {
       padding: 36px 0 20px;
     }
-    button,
-    a.btn,
-    input,
-    select {
+    button, a.btn, input, select {
       font: inherit;
       border-radius: 9px;
       border: 1px solid #d7ddd8;
@@ -85,33 +78,28 @@
       padding: 9px 15px;
       min-height: 41px;
     }
-    button,
-    a.btn {
+    button, a.btn {
       cursor: pointer;
       text-decoration: none;
       font-weight: 550;
     }
-    button:hover,
-    a.btn:hover {
+    button:hover, a.btn:hover {
       border-color: #497560;
       background: #eff6ee;
     }
-    .primary,
-    a.primary {
+    .primary, a.primary {
       background: #285944;
       color: white;
       border-color: #285944;
     }
-    .primary:hover,
-    a.primary:hover {
+    .primary:hover, a.primary:hover {
       background: #1c4233;
     }
     button:disabled {
       opacity: 0.45;
       cursor: default;
     }
-    input,
-    select {
+    input, select {
       width: 100%;
       min-width: 0;
     }
@@ -119,9 +107,7 @@
       display: block;
       margin: 15px 0 6px;
     }
-    section,
-    article,
-    dialog {
+    section, article, dialog {
       border: 1px solid #dfe3dc;
       background: white;
       border-radius: 16px;
@@ -138,6 +124,7 @@
     }
     article {
       border-top: 3px solid #8fa695;
+      container-type: inline-size;
     }
     article.live {
       border-top-color: #337353;
@@ -157,15 +144,87 @@
       display: grid;
       grid-template-columns: 85px 1fr;
       gap: 7px;
-      margin: 18px 0 22px;
+      margin: 0;
+      align-content: center;
     }
     dt {
       color: #727b74;
     }
-    dd {
-      margin: 0;
+    dd, .address {
       overflow-wrap: anywhere;
     }
+    .card-body {
+      display: grid;
+      gap: 16px;
+      margin: 14px 0 18px;
+      align-items: center;
+    }
+    @container (min-width: 670px) {
+      .card-body { grid-template-columns: minmax(240px, 4fr) 6fr; gap: 24px; }
+    }
+    .sharing {
+      padding: 12px 16px 14px;
+      border-radius: 12px;
+      background: #f6f7f3;
+      border: 1px solid #e7ebe3;
+    }
+    .sharing:has([aria-checked=true]) {
+      background: #f1f7ef;
+      border-color: #dbe9da;
+    }
+    .sharing h3 {
+      margin: 0;
+      font-size: 15px;
+      color: #243b30;
+    }
+    .sharing p { font-size: 13px; margin: 4px 0 0; color: #4e5d54; }
+    .sharing small { display: block; margin-top: 5px; color: #58675e; }
+    .toggle, button.link {
+      display: inline-flex;
+      align-items: center;
+      border: none;
+      background: transparent;
+      padding: 3px 0;
+      min-height: 32px;
+      font-size: 13px;
+      color: #57635b;
+      gap: 8px;
+    }
+    .toggle::after {
+      content: "";
+      width: 42px;
+      height: 24px;
+      border-radius: 15px;
+      background: radial-gradient(circle 9px at 12px center, white 98%, transparent 100%) #848f87;
+    }
+    .toggle[aria-checked=true] { color: #215c43; }
+    .toggle[aria-checked=true]::after {
+      background: radial-gradient(circle 9px at 30px center, white 98%, transparent 100%) #26734f;
+    }
+    :focus-visible { outline: 3px solid #367c60; outline-offset: 3px; }
+    .share-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 14px;
+      align-items: center;
+    }
+    button.link { text-decoration: underline; text-underline-offset: 3px; color: #205d41; }
+    .folder-choice {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0;
+      padding: 10px 13px;
+      border: 1px solid #dfe3dc;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .folder-choice:has(:checked) { border-color: #97bda2; background: #f2f8f1; }
+    .folder-choice:has(:disabled) { background: #f5f5f3; color: #727b74; cursor: default; }
+    .folder-choice input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #285944; }
+    .choice-label { display: grid; }
+    #folderEffect { margin: 16px 0 6px; color: #624521; }
+    #restartHint { margin: 0; }
     .actions {
       justify-content: flex-start;
       gap: 8px;
@@ -182,7 +241,6 @@
         13px ui-monospace,
         monospace;
       color: #687169;
-      overflow-wrap: anywhere;
     }
     dialog {
       width: min(430px, 92vw);
@@ -196,9 +254,7 @@
       justify-content: flex-end;
       margin-top: 20px;
     }
-    #notice:not(:empty),
-    #note:not(:empty),
-    #warning:not(:empty) {
+    :is(#notice, #note, #warning):not(:empty) {
       padding: 12px 15px;
       background: #e6eee5;
       border-radius: 10px;
@@ -215,13 +271,6 @@
     }
     footer a {
       color: inherit;
-    }
-    .empty {
-      text-align: center;
-      padding: 34px 16px;
-    }
-    .empty h2 {
-      margin-bottom: 8px;
     }
     #add {
       margin-left: auto;
@@ -249,8 +298,7 @@
       main {
         padding: 24px 0;
       }
-      article,
-      section {
+      article, section {
         padding: 16px;
       }
       h1 {
@@ -262,8 +310,7 @@
       .logo {
         font-size: 17px;
       }
-      button,
-      a.btn {
+      button, a.btn {
         padding: 8px 12px;
       }
       .actions {
@@ -311,17 +358,17 @@
       </section>
     </main>
     <footer>
-      仅限本机使用 · 基于
+      仅限本机使用 ·
       <a
-        href="https://github.com/jidouqie/goldcage"
+        href="https://github.com/chenyuxiaojin/AgentBox"
         target="_blank"
         rel="noreferrer"
-        >GoldCage · jidouqie（吉豆茄）</a
+        >AgentBox 项目仓库</a
       >
-      二次开发 · 非商业用途
+      · 非商业用途
     </footer>
   </div>
-  <dialog id="modal">
+  <dialog id="modal" aria-labelledby="title" aria-describedby="help">
     <form id="form">
       <h2 id="title"></h2>
       <p id="help"></p>
@@ -345,6 +392,11 @@
         />
         <label for="select">代理线路</label
         ><select id="select"></select>
+      </div>
+      <div id="folderFields" hidden>
+        <div id="choices" role="group" aria-label="可共享的文件夹"></div>
+        <p id="folderEffect"></p>
+        <p id="restartHint"></p>
       </div>
       <div id="note" role="status"></div>
       <div class="actions">

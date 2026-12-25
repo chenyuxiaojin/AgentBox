@@ -1,0 +1,109 @@
+# AgentBox Claude 可选的断网保护。仅由明确启用此文件的实例使用。
+# Required Notice: Copyright 2026 jidouqie (https://github.com/jidouqie)
+# 桌面和 sing-box 共用 local 的无网卡空间，只有中继的外侧连入 Docker bridge。
+x-wire: &wire
+  image: ${DESKTOP_IMAGE:-agentbox-claude:local}
+  entrypoint: ["/usr/bin/python3", "-I", "-B", "-S", "/opt/agentbox/relay.py"]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  tmpfs:
+    - /config:rw,noexec,nosuid,nodev,size=1m,mode=0700
+    - /run:rw,noexec,nosuid,nodev,size=2m,mode=0700
+  healthcheck:
+    test: ["CMD-SHELL", "test -f /run/ready && grep -q '^CapBnd:.*0000000000000000' /proc/1/status"]
+    interval: 10s
+    start_interval: 1s
+    timeout: 3s
+    start_period: 15s
+    retries: 3
+
+services:
+  # 手动为单个实例启用。只共享一个 Unix 套接字目录，不共享密钥或桌面数据。
+  hostrun:
+    <<: *wire
+    profiles: [hostrun]
+    command: ["hostrun"]
+    network_mode: bridge
+    cap_add: [NET_ADMIN, SETPCAP, SETUID, SETGID]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 64m
+    pids_limit: 32
+    tmpfs:
+      - /config:rw,noexec,nosuid,nodev,size=1m,mode=0700
+      - /run:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0755
+    volumes:
+      - ./proxy/relay.py:/opt/agentbox/relay.py:ro
+      - type: volume
+        source: data
+        target: /wire
+        volume:
+          nocopy: true
+          subpath: .agentbox-hostrun-socket
+
+  relay:
+    <<: *wire
+    command: ["edge"]
+    # 仅启动阶段在此容器内安装过滤规则，完成后放弃全部能力。
+    cap_add: [NET_ADMIN, SETPCAP]
+    environment:
+      TARGET: ${AGENTBOX_EGRESS_LOCK:?需要指定本机代理端口}
+      BUILD_ENDPOINT: ${PROXY_URL:?需要本机代理}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./proxy/relay.py:/opt/agentbox/relay.py:ro
+      - ${SINGBOX_CONFIG:-./proxy/sing-box.json}:/etc/agentbox/upstream.json:ro
+      - socket-pair:/wire
+    ports:
+      - "127.0.0.1:${DESKTOP_PORT:-13100}:3000"
+
+  local:
+    <<: *wire
+    command: ["local"]
+    hostname: ${BOX_HOSTNAME:?需要原实例主机名}
+    network_mode: none
+    volumes:
+      - ./proxy/relay.py:/opt/agentbox/relay.py:ro
+      - socket-pair:/wire
+
+  net:
+    networks: !reset []
+    network_mode: service:local
+    hostname: !reset null
+    extra_hosts: !reset []
+    ports: !reset []
+    cap_drop: [ALL]
+    cap_add: !override [NET_ADMIN]
+    security_opt: ["no-new-privileges:true"]
+    volumes: !override
+      - ./proxy/isolated.json:/etc/sing-box/config.json:ro
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+    depends_on:
+      local:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD-SHELL", "test -e /sys/class/net/tun0 && test ! -e /sys/class/net/eth0"]
+      interval: 10s
+      start_interval: 1s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+
+  desktop:
+    network_mode: service:local
+    cap_drop: [NET_ADMIN, NET_RAW]
+    depends_on: !override
+      relay:
+        condition: service_healthy
+      local:
+        condition: service_healthy
+        restart: true
+      net:
+        condition: service_healthy
+
+volumes:
+  socket-pair:
